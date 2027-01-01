@@ -105,6 +105,13 @@ pub enum Token {
     Using,
     Play,
     Sound,
+    Sub,
+    Function,
+    Call,
+    Block,
+    Const,
+    True,
+    False,
 }
 
 pub fn scan(source: &str) -> Result<Vec<Token>, String> {
@@ -331,6 +338,13 @@ pub fn scan(source: &str) -> Result<Vec<Token>, String> {
                     "USING" => Using,
                     "PLAY" => Play,
                     "SOUND" => Sound,
+                    "SUB" => Sub,
+                    "FUNCTION" => Function,
+                    "CALL" => Call,
+                    "BLOCK" => Block,
+                    "CONST" => Const,
+                    "TRUE" => True,
+                    "FALSE" => False,
                     _ => Ident(word),
                 }
             }
@@ -358,5 +372,28 @@ pub fn scan(source: &str) -> Result<Vec<Token>, String> {
         tokens.push(token);
     }
     tokens.push(Eof);
+    Ok(tokens)
+}
+
+pub fn scan_legacy(source: &str) -> Result<Vec<Token>, String> {
+    let mut tokens = scan(source)?;
+
+    for token in &mut tokens {
+        let name = match token {
+            Token::Sub => "SUB",
+            Token::Function => "FUNCTION",
+            Token::Call => "CALL",
+            Token::Block => "BLOCK",
+            Token::Const => "CONST",
+            Token::True => "TRUE",
+            Token::False => "FALSE",
+            _ => {
+                continue;
+            }
+        };
+
+        *token = Token::Ident(name.to_string());
+    }
+
     Ok(tokens)
 }

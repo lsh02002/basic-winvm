@@ -1,5 +1,5 @@
 use std::io::{ self, Read };
-use basic_winvm::{ compiler::compile, vm::Vm };
+use basic_winvm::{ compiler::{ compile, compile_legacy }, vm::Vm };
 
 fn main() {
     if let Err(error) = run() {
@@ -9,12 +9,16 @@ fn main() {
 }
 
 fn run() -> Result<(), String> {
+    let mut legacy = false;
     let mut dump = false;
     let mut path = None;
     for arg in std::env::args().skip(1) {
         match arg.as_str() {
             "--dump" => {
                 dump = true;
+            }
+            "--legacy" => {
+                legacy = true;
             }
             "--help" | "-h" => {
                 println!(
@@ -42,7 +46,7 @@ fn run() -> Result<(), String> {
     } else {
         std::fs::read_to_string(path).map_err(|e| e.to_string())?
     };
-    let chunk = compile(&source)?;
+    let chunk = if legacy { compile_legacy(&source)? } else { compile(&source)? };
     if dump {
         eprint!("{}", chunk.disassemble()?);
     }

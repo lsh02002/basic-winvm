@@ -7,12 +7,14 @@ pub enum BasicType {
 
     Double,
     Text,
+    Boolean,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
     Number(f64),
     Text(String),
+    Boolean(bool),
 }
 
 impl BasicType {
@@ -22,6 +24,7 @@ impl BasicType {
             Self::Single => '!',
             Self::Double => '#',
             Self::Text => '$',
+            Self::Boolean => '?',
         }
     }
 
@@ -31,6 +34,7 @@ impl BasicType {
             Some('!') => Some(Self::Single),
             Some('#') => Some(Self::Double),
             Some('$') => Some(Self::Text),
+            Some('?') => Some(Self::Boolean),
 
             _ => None,
         }
@@ -38,30 +42,24 @@ impl BasicType {
 
     // VM에서 이미 자료형이 결정된 이름 처리
     pub fn stored(name: &str) -> Self {
-        Self::from_name(name)
-            .unwrap_or(Self::Double)
+        Self::from_name(name).unwrap_or(Self::Double)
     }
 
     pub fn default_value(self) -> Value {
         match self {
             Self::Text => Value::Text(String::new()),
-
+            Self::Boolean => Value::Boolean(false),
             _ => Value::Number(0.0),
         }
     }
 
-    pub fn coerce(
-        self,
-        value: Value,
-    ) -> Result<Value, String> {
+    pub fn coerce(self, value: Value) -> Result<Value, String> {
         match (self, value) {
-            (Self::Text, Value::Text(s)) => {
-                Ok(Value::Text(s))
-            }
+            (Self::Boolean, Value::Boolean(v)) => { Ok(Value::Boolean(v)) }
+            (Self::Boolean, _) => { Err("Type mismatch: expected Boolean".into()) }
 
-            (Self::Text, _) => {
-                Err("Type mismatch".into())
-            }
+            (Self::Text, Value::Text(s)) => { Ok(Value::Text(s)) }
+            (Self::Text, _) => { Err("Type mismatch".into()) }
 
             (kind, Value::Number(n)) => {
                 if !n.is_finite() {
@@ -72,22 +70,16 @@ impl BasicType {
                     Self::Integer => {
                         let n = n.round();
 
-                        if !(-32768.0..=32767.0)
-                            .contains(&n)
-                        {
+                        if !(-32768.0..=32767.0).contains(&n) {
                             return Err("Overflow".into());
                         }
 
                         n
                     }
 
-                    Self::Single => {
-                        (n as f32) as f64
-                    }
-
+                    Self::Single => { n as f32 as f64 }
                     Self::Double => n,
-
-                    Self::Text => unreachable!(),
+                    Self::Text | Self::Boolean => unreachable!(),
                 };
 
                 if !result.is_finite() {
@@ -107,6 +99,7 @@ impl std::fmt::Display for Value {
         match self {
             Self::Number(n) => write!(f, "{n}"),
             Self::Text(s) => write!(f, "{s}"),
+            Self::Boolean(v) => { f.write_str(if *v { "True" } else { "False" }) }
         }
     }
 }

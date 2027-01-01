@@ -116,13 +116,16 @@ pub enum Op {
     PrintUsing,
     PlayMusic,
     Sound,
+    SetLocal,
+    BoolConstant,
+    ParseBoolean,
 }
 
 impl Op {
     pub fn decode(byte: u8) -> Result<Self, String> {
         use Op::*;
 
-        const OPS: [Op; 113] = [
+        const OPS: [Op; 116] = [
             Constant,
             GetGlobal,
             SetGlobal,
@@ -236,6 +239,9 @@ impl Op {
             PrintUsing,
             PlayMusic,
             Sound,
+            SetLocal,
+            BoolConstant,
+            ParseBoolean,
         ];
 
         OPS.get(byte as usize)
@@ -289,7 +295,9 @@ impl Op {
                 Self::FileFinish |
                 Self::FileRead |
                 Self::DefSeg |
-                Self::PrintUsing
+                Self::PrintUsing |
+                Self::SetLocal |
+                Self::BoolConstant
         )
     }
 }
@@ -306,6 +314,9 @@ pub struct UserFunction {
     pub entry: usize,
     pub params: Vec<BasicType>,
     pub result_type: BasicType,
+    pub local_types: Vec<BasicType>,
+    pub modern: bool,
+    pub returns_value: bool,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -325,6 +336,7 @@ pub struct Chunk {
     pub function_names: Vec<String>,
     pub functions: Vec<UserFunction>,
     pub line_addresses: std::collections::HashMap<u32, u32>,
+    pub modern: bool,
 }
 
 impl Chunk {

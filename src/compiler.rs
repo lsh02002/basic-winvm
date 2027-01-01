@@ -1,11 +1,16 @@
+mod modern;
+
 use std::collections::{ BTreeMap, HashMap };
-use crate::{ chunk::{ Chunk, Op }, scanner::{ scan, Token } };
+use crate::{ chunk::{ Chunk, Op }, scanner::{ scan_legacy, Token } };
 use crate::value::{ Value, BasicType };
 use crate::string_functions::{ FUNCTIONS };
 use crate::chunk::StatementSpan;
 use crate::chunk::UserFunction;
 
-pub fn compile(source: &str) -> Result<Chunk, String> {
+use modern::Modern;
+pub use modern::compile;
+
+pub fn compile_legacy(source: &str) -> Result<Chunk, String> {
     // Classic BASIC runs in numeric line order, not physical file order.
     let mut program = BTreeMap::new();
 
@@ -50,7 +55,7 @@ pub fn compile(source: &str) -> Result<Chunk, String> {
         compiler.labels.insert(line, address);
         // BASIC 행 번호에 해당하는 DATA 시작 위치
         compiler.data_labels.insert(line, compiler.chunk.data.len());
-        compiler.tokens = scan(stmt).map_err(|e| format!("line {line}: {e}"))?;
+        compiler.tokens = scan_legacy(stmt).map_err(|e| format!("line {line}: {e}"))?;
         compiler.pos = 0;
         compiler.compile_line().map_err(|e| format!("line {line}: {e}"))?;
     }
@@ -127,6 +132,7 @@ struct Compiler {
     default_types: [BasicType; 26],
     option_base_seen: bool,
     fn_params: Option<HashMap<String, u32>>,
+    modern: Option<Modern>,
 }
 
 impl Compiler {
@@ -139,6 +145,16 @@ impl Compiler {
     }
 
     fn emit_arg(&mut self, op: Op, arg: u32) -> usize {
+        let (op, arg) = if (arg & modern::LOCAL_SLOT) != 0 {
+            match op {
+                Op::GetGlobal => (Op::GetLocal, arg & !modern::LOCAL_SLOT),
+                Op::SetGlobal => (Op::SetLocal, arg & !modern::LOCAL_SLOT),
+                _ => (op, arg),
+            }
+        } else {
+            (op, arg)
+        };
+
         self.chunk.emit_arg(op, arg, self.line)
     }
 
@@ -164,6 +180,10 @@ impl Compiler {
     }
 
     fn global(&mut self, name: String) -> Result<u32, String> {
+        if self.modern.is_some() {
+            return self.modern_scalar_slot(&name);
+        }
+
         if name.starts_with("FN") {
             return Err(format!("{name} is a reserved function name"));
         }
@@ -198,12 +218,11 @@ impl Compiler {
     fn lvalue(&mut self, name: String) -> Result<(Op, u32), String> {
         if self.peek() == &Token::LParen {
             let slot = self.array_slot(name)?;
-
             self.array_args()?;
 
             Ok((Op::SetArray, slot))
         } else {
-            let slot = self.global(name)?;
+            let slot = self.writable_global(name)?;
 
             Ok((Op::SetGlobal, slot))
         }
@@ -239,11 +258,11 @@ impl Compiler {
         let kind = self.variable_type(&name);
 
         // ★ 기존 name.ends_with('$') 검사 교체
-        if kind == BasicType::Text {
+        if matches!(kind, BasicType::Text | BasicType::Boolean) {
             return Err("FOR requires a numeric variable".into());
         }
 
-        let var = self.global(name.clone())?;
+        let var = self.writable_global(name.clone())?;
 
         // FOR I = expr
         self.expect(Token::Eq)?;
@@ -618,8 +637,8 @@ impl Compiler {
             return Err("SWAP type mismatch".into());
         }
 
-        let slot_a = self.global(a)?;
-        let slot_b = self.global(b)?;
+        let slot_a = self.writable_global(a)?;
+        let slot_b = self.writable_global(b)?;
 
         // 두 변수의 값을 스택에 저장
         self.emit_arg(Op::GetGlobal, slot_a);
@@ -636,9 +655,7 @@ impl Compiler {
         loop {
             let value = match self.advance() {
                 Token::Number(n) => { Value::Number(n) }
-
                 Token::StringLit(s) => { Value::Text(s) }
-
                 Token::Minus => {
                     match self.advance() {
                         Token::Number(n) => { Value::Number(-n) }
@@ -648,7 +665,6 @@ impl Compiler {
                         }
                     }
                 }
-
                 Token::Plus => {
                     match self.advance() {
                         Token::Number(n) => { Value::Number(n) }
@@ -658,7 +674,8 @@ impl Compiler {
                         }
                     }
                 }
-
+                Token::True if self.modern.is_some() => { Value::Boolean(true) }
+                Token::False if self.modern.is_some() => { Value::Boolean(false) }
                 _ => {
                     return Err("expected DATA value".into());
                 }
@@ -702,6 +719,10 @@ impl Compiler {
     }
 
     fn array_slot(&mut self, name: String) -> Result<u32, String> {
+        if self.modern.is_some() {
+            return self.modern_array_slot(&name);
+        }
+
         if name.starts_with("FN") {
             return Err(format!("{name} is a reserved function name"));
         }
@@ -757,6 +778,10 @@ impl Compiler {
     }
 
     fn dim_statement(&mut self) -> Result<(), String> {
+        if self.modern.is_some() {
+            return self.modern_dim();
+        }
+
         loop {
             let name = match self.advance() {
                 Token::Ident(name) => name,
@@ -1249,8 +1274,11 @@ impl Compiler {
         self.chunk.functions.push(UserFunction {
             slot,
             entry,
+            local_types: param_types.clone(),
             params: param_types,
             result_type,
+            modern: false,
+            returns_value: true,
         });
 
         // 함수 내부의 지역 매개변수 활성화
@@ -1383,6 +1411,10 @@ impl Compiler {
     }
 
     fn variable_type(&self, name: &str) -> BasicType {
+        if let Some(binding) = self.modern_binding(name) {
+            return binding.kind;
+        }
+
         // 명시적 접미사가 최우선
         if let Some(kind) = BasicType::from_name(name) {
             return kind;
@@ -2065,7 +2097,9 @@ impl Compiler {
                 }
             };
 
-            let is_string = self.variable_type(&name) == BasicType::Text;
+            let kind = self.variable_type(&name);
+            let is_string = kind == BasicType::Text;
+            let is_boolean = kind == BasicType::Boolean;
 
             if whole_line && !is_string {
                 return Err("LINE INPUT requires string variable".into());
@@ -2089,6 +2123,10 @@ impl Compiler {
 
             self.emit_arg(Op::FileRead, flags);
 
+            if is_boolean {
+                self.emit(Op::ParseBoolean);
+            }
+
             // 기존 변수/배열 저장 Opcode 재사용
             self.emit_arg(store, slot);
 
@@ -2110,8 +2148,31 @@ impl Compiler {
     }
 
     fn statement_body(&mut self) -> Result<(), String> {
+        let token = self.advance();
         use Token::*;
-        match self.advance() {
+
+        if self.modern.is_some() {
+            match &token {
+                Goto | Gosub | On | Resume => {
+                    return Err("Use structured control flow or CALL".into());
+                }
+                If | Else | For | Next | While | Wend | Block | Sub | Function | End => {
+                    return Err("Structural statements must start on their own line".into());
+                }
+                Def if self.peek() != &Seg => {
+                    return Err("Use FUNCTION instead of DEF FN".into());
+                }
+                DefInt | DefSng | DefDbl | DefStr => {
+                    return Err("Use DIM ... AS instead".into());
+                }
+                Restore if !self.at_statement_end() => {
+                    return Err("RESTORE cannot have a numbered target".into());
+                }
+                _ => {}
+            }
+        }
+
+        match token {
             Eof => {
                 return Ok(());
             }
@@ -2204,7 +2265,10 @@ impl Compiler {
                     }
                 };
 
-                let is_string = self.variable_type(&name) == BasicType::Text;
+                let kind = self.variable_type(&name);
+                let is_boolean = kind == BasicType::Boolean;
+                let is_string = kind == BasicType::Text || is_boolean;
+
                 let (store, slot) = self.lvalue(name)?;
 
                 let op = match (is_string, show_question) {
@@ -2215,6 +2279,11 @@ impl Compiler {
                 };
 
                 self.emit(op);
+
+                if is_boolean {
+                    self.emit(Op::ParseBoolean);
+                }
+
                 self.emit_arg(store, slot);
             }
             Gosub => {
@@ -2223,7 +2292,11 @@ impl Compiler {
                 self.emit_line_target(Op::Gosub, target);
             }
             Return => {
-                self.emit(Op::Return);
+                if self.modern.is_some() {
+                    self.modern_return()?;
+                } else {
+                    self.emit(Op::Return);
+                }
             }
             Randomize => {
                 self.randomize_statement()?;
@@ -2296,6 +2369,12 @@ impl Compiler {
             System => self.emit(Op::System),
             Play => self.play_statement()?,
             Sound => self.sound_statement()?,
+            Call if self.modern.is_some() => {
+                self.modern_call_statement()?;
+            }
+            Const if self.modern.is_some() => {
+                self.modern_const()?;
+            }
             other => {
                 return Err(format!("expected statement, got {other:?}"));
             }
@@ -2335,7 +2414,11 @@ impl Compiler {
                 self.emit_arg(Op::Constant, index);
             }
             Ident(name) => {
-                if name.starts_with("FN") {
+                if self.modern.is_some() && self.modern_has_procedure(&name) {
+                    self.modern_call(&name, false)?;
+                } else if name.starts_with("FN") && self.modern.is_none() {
+                    self.user_function_call(&name)?;
+                } else if name.starts_with("FN") {
                     self.user_function_call(&name)?;
                 } else if let Some(slot) = self.local_slot(&name) {
                     if self.peek() == &Token::LParen {
@@ -2406,6 +2489,12 @@ impl Compiler {
                 self.raw_xy()?;
                 self.emit(Op::ScreenChar);
             }
+            True => {
+                self.emit_arg(Op::BoolConstant, 1);
+            }
+            False => {
+                self.emit_arg(Op::BoolConstant, 0);
+            }
             other => {
                 return Err(format!("expected expression, got {other:?}"));
             }
@@ -2420,6 +2509,14 @@ impl Compiler {
             self.emit(op);
         }
         Ok(())
+    }
+
+    fn writable_global(&mut self, name: String) -> Result<u32, String> {
+        if self.modern_binding(&name).is_some_and(|b| b.read_only) {
+            return Err(format!("Cannot assign to CONST {name}"));
+        }
+
+        self.global(name)
     }
 }
 

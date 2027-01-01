@@ -63,7 +63,10 @@ struct FnFrame {
     call_site: usize,
     stack_base: usize,
     args: Vec<Value>,
+    local_types: Vec<BasicType>,
     result_type: BasicType,
+    modern: bool,
+    returns_value: bool,
 }
 
 pub struct Vm {
@@ -159,7 +162,15 @@ impl Vm {
             last_error_code: 0,
             last_error_line: 0,
             fn_stack: Vec::new(),
-            fn_defined: vec![None; chunk.function_names.len()],
+            fn_defined: {
+                let mut definitions = vec![None; chunk.function_names.len()];
+                for (index, function) in chunk.functions.iter().enumerate() {
+                    if function.modern {
+                        definitions[function.slot] = Some(index);
+                    }
+                }
+                definitions
+            },
             graphics: None,
             text_width: 80,
             key_labels: false,
@@ -280,6 +291,7 @@ impl Vm {
                 Err(e) => {
                     let offset = self.fn_stack
                         .first()
+                        .filter(|frame| !frame.modern)
                         .map(|frame| frame.call_site)
                         .unwrap_or(offset);
 
@@ -517,7 +529,16 @@ impl Vm {
             }
             JumpIfFalse => {
                 let target = self.arg()?;
-                if self.pop_number()? == 0.0 {
+                let condition = match self.pop()? {
+                    Value::Boolean(v) => v,
+                    Value::Number(n) => n != 0.0,
+
+                    _ => {
+                        return Err("Expected Boolean or numeric condition".into());
+                    }
+                };
+
+                if !condition {
                     self.jump(target)?;
                 }
             }
@@ -1069,14 +1090,21 @@ impl Vm {
             }
             GetLocal => {
                 let slot = self.arg()?;
-
                 let value = self.fn_stack
                     .last()
                     .and_then(|frame| frame.args.get(slot))
-                    .ok_or("invalid function parameter")?
+                    .ok_or("invalid local slot")?
                     .clone();
 
                 self.stack.push(value);
+            }
+            SetLocal => {
+                let slot = self.arg()?;
+                let value = self.pop()?;
+                let frame = self.fn_stack.last_mut().ok_or("missing function frame")?;
+                let kind = *frame.local_types.get(slot).ok_or("invalid local slot")?;
+
+                *frame.args.get_mut(slot).ok_or("invalid local slot")? = kind.coerce(value)?;
             }
             ReturnFn => {
                 self.return_user_function()?;
@@ -1481,6 +1509,9 @@ impl Vm {
                                     format!("\"{}\"", text.replace('"', "\"\""))
                                 }
                                 Value::Number(n) => { n.to_string() }
+                                Value::Boolean(v) => {
+                                    if v { "True".into() } else { "False".into() }
+                                }
                             }
                         } else {
                             value.to_string()
@@ -1648,30 +1679,84 @@ impl Vm {
 
                 crate::music::play_tone(frequency.round() as u32, ms)?;
             }
-            op @ (And | Or | Xor | Eqv | Imp) => {
-                let b = self.pop_integer()?;
-                let a = self.pop_integer()?;
-
-                let result: i16 = match op {
-                    And => a & b,
-
-                    Or => a | b,
-
-                    Xor => a ^ b,
-
-                    Eqv => !(a ^ b),
-
-                    Imp => !a | b,
-
-                    _ => unreachable!(),
+            BoolConstant => {
+                let value = match self.arg()? {
+                    0 => false,
+                    1 => true,
+                    _ => {
+                        return Err("Invalid Boolean literal".into());
+                    }
                 };
 
-                self.stack.push(Value::Number(result as f64));
+                self.stack.push(Value::Boolean(value));
+            }
+            ParseBoolean => {
+                let text = self.pop_text()?;
+
+                let value = match text.trim().to_ascii_uppercase().as_str() {
+                    "TRUE" => true,
+                    "FALSE" => false,
+
+                    _ => {
+                        return Err("Expected True or False".into());
+                    }
+                };
+
+                self.stack.push(Value::Boolean(value));
+            }
+            op @ (And | Or | Xor | Eqv | Imp) => {
+                let rhs = self.pop()?;
+                let lhs = self.pop()?;
+
+                let result = match (lhs, rhs) {
+                    // Boolean 논리 연산
+                    (Value::Boolean(a), Value::Boolean(b)) => {
+                        Value::Boolean(match op {
+                            And => a && b,
+                            Or => a || b,
+                            Xor => a ^ b,
+                            Eqv => a == b,
+                            Imp => !a || b,
+
+                            _ => unreachable!(),
+                        })
+                    }
+
+                    // 기존 BASIC 숫자 비트 연산
+                    (Value::Number(a), Value::Number(b)) => {
+                        let a = Self::number_to_integer(a)?;
+                        let b = Self::number_to_integer(b)?;
+
+                        let result = match op {
+                            And => a & b,
+                            Or => a | b,
+                            Xor => a ^ b,
+                            Eqv => !(a ^ b),
+                            Imp => !a | b,
+
+                            _ => unreachable!(),
+                        };
+
+                        Value::Number(result as f64)
+                    }
+
+                    _ => {
+                        return Err("Type mismatch in logical operation".into());
+                    }
+                };
+
+                self.stack.push(result);
             }
             Not => {
-                let a = self.pop_integer()?;
-                let result = !a;
-                self.stack.push(Value::Number(result as f64));
+                let value = match self.pop()? {
+                    Value::Boolean(v) => { Value::Boolean(!v) }
+                    Value::Number(n) => { Value::Number(!Self::number_to_integer(n)? as f64) }
+                    _ => {
+                        return Err("NOT requires Boolean or numeric operand".into());
+                    }
+                };
+
+                self.stack.push(value);
             }
             Pow => {
                 let b = self.pop_number()?;
@@ -1729,33 +1814,31 @@ impl Vm {
                 let lhs = self.pop()?;
 
                 let result = match (lhs, rhs) {
-                    // 숫자 연산
                     (Value::Number(a), Value::Number(b)) => {
-                        Value::Number(match op {
-                            Add => a + b,
-                            Sub => a - b,
-                            Mul => a * b,
+                        match op {
+                            Add => Value::Number(a + b),
+                            Sub => Value::Number(a - b),
+                            Mul => Value::Number(a * b),
 
                             Div => {
                                 if b == 0.0 {
-                                    return Err("division by zero".into());
+                                    return Err("Division by zero".into());
                                 }
 
-                                a / b
+                                Value::Number(a / b)
                             }
 
-                            Eq => bool_num(a == b),
-                            Ne => bool_num(a != b),
-                            Lt => bool_num(a < b),
-                            Le => bool_num(a <= b),
-                            Gt => bool_num(a > b),
-                            Ge => bool_num(a >= b),
+                            Eq => self.comparison(a == b),
+                            Ne => self.comparison(a != b),
+                            Lt => self.comparison(a < b),
+                            Le => self.comparison(a <= b),
+                            Gt => self.comparison(a > b),
+                            Ge => self.comparison(a >= b),
 
                             _ => unreachable!(),
-                        })
+                        }
                     }
 
-                    // 문자열 연산
                     (Value::Text(mut a), Value::Text(b)) => {
                         match op {
                             Add => {
@@ -1763,22 +1846,32 @@ impl Vm {
                                 Value::Text(a)
                             }
 
-                            Eq => Value::Number(bool_num(a == b)),
-                            Ne => Value::Number(bool_num(a != b)),
-                            Lt => Value::Number(bool_num(a < b)),
-                            Le => Value::Number(bool_num(a <= b)),
-                            Gt => Value::Number(bool_num(a > b)),
-                            Ge => Value::Number(bool_num(a >= b)),
+                            Eq => self.comparison(a == b),
+                            Ne => self.comparison(a != b),
+                            Lt => self.comparison(a < b),
+                            Le => self.comparison(a <= b),
+                            Gt => self.comparison(a > b),
+                            Ge => self.comparison(a >= b),
 
                             _ => {
-                                return Err("invalid string operation".into());
+                                return Err("Invalid string operation".into());
                             }
                         }
                     }
 
-                    // 서로 다른 자료형
+                    (Value::Boolean(a), Value::Boolean(b)) => {
+                        match op {
+                            Eq => Value::Boolean(a == b),
+                            Ne => Value::Boolean(a != b),
+
+                            _ => {
+                                return Err("Invalid Boolean operation".into());
+                            }
+                        }
+                    }
+
                     _ => {
-                        return Err("type mismatch".into());
+                        return Err("Type mismatch".into());
                     }
                 };
 
@@ -2301,7 +2394,11 @@ impl Vm {
     }
 
     fn pop_integer(&mut self) -> Result<i16, String> {
-        let n = self.pop_number()?.round();
+        Self::number_to_integer(self.pop_number()?)
+    }
+
+    fn number_to_integer(value: f64) -> Result<i16, String> {
+        let n = value.round();
 
         if !n.is_finite() || !(-32768.0..=32767.0).contains(&n) {
             return Err("Overflow".into());
@@ -2309,7 +2406,6 @@ impl Vm {
 
         Ok(n as i16)
     }
-
     fn call_user_function(
         &mut self,
         slot: usize,
@@ -2322,8 +2418,10 @@ impl Vm {
             .flatten()
             .ok_or("Undefined user function")?;
 
-        // GW-BASIC은 재귀 DEF FN을 지원하지 않음
-        if self.fn_stack.iter().any(|f| f.slot == slot) {
+        let function = self.chunk.functions.get(definition).ok_or("invalid function definition")?;
+
+        // 기존 DEF FN만 재귀 호출 금지
+        if !function.modern && self.fn_stack.iter().any(|f| f.slot == slot) {
             return Err("Illegal function call: recursive DEF FN".into());
         }
 
@@ -2331,23 +2429,28 @@ impl Vm {
             return Err("Out of memory: function stack overflow".into());
         }
 
-        let function = self.chunk.functions.get(definition).ok_or("invalid function definition")?;
-
         if argc != function.params.len() {
             return Err("Wrong number of function arguments".into());
         }
 
         let stack_base = self.stack.len().checked_sub(argc).ok_or("stack underflow")?;
 
-        let args = self.stack
+        let mut args = self.stack
             .split_off(stack_base)
             .into_iter()
             .zip(function.params.iter().copied())
             .map(|(value, kind)| kind.coerce(value))
             .collect::<Result<Vec<Value>, String>>()?;
 
+        // 매개변수 이후의 지역 변수 초기화
+        args.extend(
+            function.local_types
+                .iter()
+                .skip(argc)
+                .map(|kind| kind.default_value())
+        );
+
         let entry = function.entry;
-        let result_type = function.result_type;
 
         self.fn_stack.push(FnFrame {
             slot,
@@ -2355,26 +2458,31 @@ impl Vm {
             call_site,
             stack_base,
             args,
-            result_type,
+            local_types: function.local_types.clone(),
+            result_type: function.result_type,
+            modern: function.modern,
+            returns_value: function.returns_value,
         });
 
         self.jump(entry)
     }
 
     fn return_user_function(&mut self) -> Result<(), String> {
-        let (stack_base, result_type) = self.fn_stack
+        let (stack_base, result_type, returns_value) = self.fn_stack
             .last()
-            .map(|f| (f.stack_base, f.result_type))
-            .ok_or("RETURN FN without function call")?;
+            .map(|f| { (f.stack_base, f.result_type, f.returns_value) })
+            .ok_or("RETURN without function call")?;
 
-        if self.stack.len() != stack_base + 1 {
+        if self.stack.len() != stack_base + (returns_value as usize) {
             return Err("invalid function stack".into());
         }
 
-        let result = result_type.coerce(self.pop()?)?;
+        let result = if returns_value { Some(result_type.coerce(self.pop()?)?) } else { None };
         let frame = self.fn_stack.pop().ok_or("missing function frame")?;
 
-        self.stack.push(result);
+        if let Some(result) = result {
+            self.stack.push(result);
+        }
 
         self.jump(frame.return_ip)
     }
@@ -2456,15 +2564,12 @@ impl Vm {
 
     fn sprite_address(&mut self, operand: usize) -> Result<(usize, usize), String> {
         let slot = operand >> 4;
-
         let indexed = (operand & 8) != 0;
-
         let indices = if indexed { Some(self.pop_array_indices()?) } else { None };
-
         let name = self.chunk.arrays.get(slot).ok_or("invalid array slot")?;
 
         // 문자열 배열은 사용 불가
-        if BasicType::stored(name) == BasicType::Text {
+        if matches!(BasicType::stored(name), BasicType::Text | BasicType::Boolean) {
             return Err("Type mismatch".into());
         }
 
@@ -2783,6 +2888,10 @@ impl Vm {
         self.clock_offset = target - Self::host_seconds();
 
         Ok(())
+    }
+
+    fn comparison(&self, value: bool) -> Value {
+        if self.chunk.modern { Value::Boolean(value) } else { Value::Number(bool_num(value)) }
     }
 }
 

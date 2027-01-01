@@ -1,0 +1,812 @@
+use super::{ Compiler, Op, Token, Chunk, BasicType, UserFunction, StatementSpan };
+
+use crate::scanner::scan;
+use std::collections::HashMap;
+
+// 컴파일러 내부에서 지역 변수 슬롯을 구분하는 플래그
+pub(super) const LOCAL_SLOT: u32 = 0x8000_0000;
+
+#[derive(Clone, Copy)]
+pub(super) struct Binding {
+    slot: u32,
+    pub(super) kind: BasicType,
+    array: bool,
+    pub(super) read_only: bool,
+}
+
+#[derive(Clone, Copy)]
+struct Signature {
+    slot: usize,
+    returns_value: bool,
+}
+
+#[derive(Clone, Copy)]
+enum ScopeBlock {
+    Plain,
+
+    If {
+        false_patch: usize,
+        end_patch: Option<usize>,
+    },
+
+    For,
+    While,
+}
+
+struct Procedure {
+    definition: usize,
+    skip: usize,
+    returns_value: bool,
+    result_type: BasicType,
+}
+
+pub(super) struct Modern {
+    scopes: Vec<HashMap<String, Binding>>,
+    blocks: Vec<ScopeBlock>,
+
+    procedures: HashMap<String, Signature>,
+
+    calls: Vec<(usize, u32, u32)>,
+
+    active: Option<Procedure>,
+}
+
+impl Modern {
+    fn new() -> Self {
+        Self {
+            // 최초 스코프는 모듈 스코프
+            scopes: vec![HashMap::new()],
+            blocks: Vec::new(),
+            procedures: HashMap::new(),
+            calls: Vec::new(),
+            active: None,
+        }
+    }
+}
+
+fn key(name: &str) -> String {
+    if BasicType::from_name(name).is_some() {
+        name[..name.len() - 1].to_string()
+    } else {
+        name.to_string()
+    }
+}
+
+fn check_name(name: &str) -> Result<(), String> {
+    if
+        name.starts_with("FN") ||
+        crate::builtins::lookup(name).is_some() ||
+        crate::string_functions::lookup(name).is_some() ||
+        crate::builtins::lookup(&key(name)).is_some() ||
+        crate::string_functions::FUNCTIONS.iter().any(|f| key(f.0) == key(name))
+    {
+        return Err(format!("Reserved name {name}"));
+    }
+
+    Ok(())
+}
+
+pub fn compile(source: &str) -> Result<Chunk, String> {
+    let mut c = Compiler {
+        modern: Some(Modern::new()),
+        ..Compiler::default()
+    };
+
+    c.chunk.modern = true;
+
+    let mut lines = Vec::new();
+
+    // 1차 처리: 토큰 분석과 프로시저 사전 등록
+    for (index, raw) in source.lines().enumerate() {
+        let line = u32::try_from(index + 1).map_err(|_| "Too many source lines")?;
+
+        let tokens = scan(raw.trim_start_matches('\u{feff}').trim()).map_err(|e|
+            format!("line {line}: {e}")
+        )?;
+
+        // 줄 번호 문법 금지
+        if matches!(tokens.first(), Some(Token::Number(_))) {
+            return Err(format!("line {line}: remove the BASIC line number"));
+        }
+
+        // SUB와 FUNCTION 사전 등록
+        if matches!(tokens.first(), Some(Token::Sub | Token::Function)) {
+            let returns_value = tokens[0] == Token::Function;
+
+            let Some(Token::Ident(name)) = tokens.get(1) else {
+                return Err(format!("line {line}: expected procedure name"));
+            };
+
+            if BasicType::from_name(name).is_some() {
+                return Err("Use AS for a return type".into());
+            }
+
+            check_name(name)?;
+
+            let slot = c.chunk.function_names.len();
+
+            if slot > 0x00ff_ffff {
+                return Err("Too many procedures".into());
+            }
+
+            let previous = c.modern.as_mut().unwrap().procedures.insert(name.clone(), Signature {
+                slot,
+                returns_value,
+            });
+
+            if previous.is_some() {
+                return Err(format!("Duplicate procedure {name}"));
+            }
+
+            c.chunk.function_names.push(name.clone());
+        }
+
+        // 물리적 줄 번호는 디버깅 용도로만 저장
+        c.chunk.source_lines.push((line, raw.to_string()));
+
+        lines.push((line, tokens));
+    }
+
+    // 2차 처리: 작성된 순서대로 바이트코드 생성
+    for (line, tokens) in lines {
+        c.line = line;
+        c.tokens = tokens;
+        c.pos = 0;
+
+        c.modern_line().map_err(|e| format!("line {line}: {e}"))?;
+    }
+
+    let m = c.modern.as_ref().unwrap();
+
+    if !m.blocks.is_empty() {
+        return Err("Unclosed block".into());
+    }
+
+    if m.active.is_some() {
+        return Err("Unclosed procedure".into());
+    }
+
+    // 함수 호출 시 인자 개수 검사
+    for &(slot, argc, line) in &m.calls {
+        let function = c.chunk.functions
+            .iter()
+            .find(|f| f.slot == slot)
+            .ok_or("Undefined procedure")?;
+
+        if function.params.len() != (argc as usize) {
+            return Err(
+                format!("line {line}: expected {} arguments, got {argc}", function.params.len())
+            );
+        }
+    }
+
+    c.emit(Op::Halt);
+
+    c.chunk.statements.sort_by_key(|s| s.start);
+
+    Ok(c.chunk)
+}
+
+impl Compiler {
+    pub(super) fn modern_binding(&self, name: &str) -> Option<Binding> {
+        let name = key(name);
+
+        self.modern
+            .as_ref()?
+            .scopes.iter()
+            .rev()
+            .find_map(|scope| { scope.get(&name).copied() })
+    }
+
+    fn checked_binding(&self, name: &str) -> Result<Binding, String> {
+        let binding = self
+            .modern_binding(name)
+            .ok_or_else(|| { format!("Undefined variable {name}") })?;
+
+        if BasicType::from_name(name).is_some_and(|kind| kind != binding.kind) {
+            return Err(format!("Type suffix mismatch: {name}"));
+        }
+
+        Ok(binding)
+    }
+
+    fn allocate_scalar(&mut self, name: &str, kind: BasicType) -> Result<u32, String> {
+        if let Some(active) = &self.modern.as_ref().unwrap().active {
+            // 함수 또는 서브루틴의 지역 변수
+            let locals = &mut self.chunk.functions[active.definition].local_types;
+
+            let slot = u32::try_from(locals.len()).map_err(|_| "Too many locals")?;
+
+            if slot >= LOCAL_SLOT {
+                return Err("Too many locals".into());
+            }
+
+            locals.push(kind);
+
+            Ok(LOCAL_SLOT | slot)
+        } else {
+            // 모듈 수준 변수
+            let slot = u32
+                ::try_from(self.chunk.globals.len())
+                .map_err(|_| "Too many module slots")?;
+
+            if slot >= LOCAL_SLOT {
+                return Err("Too many module slots".into());
+            }
+
+            self.chunk.globals.push(format!("@{slot}:{}{}", key(name), kind.suffix()));
+
+            Ok(slot)
+        }
+    }
+
+    pub(super) fn modern_scalar_slot(&mut self, name: &str) -> Result<u32, String> {
+        // FOR 루프 등에서 생성하는 내부 임시 변수
+        if name.starts_with('@') {
+            return self.allocate_scalar(name, BasicType::stored(name));
+        }
+
+        let binding = self.checked_binding(name)?;
+
+        if binding.array {
+            return Err(format!("{name} is an array"));
+        }
+
+        Ok(binding.slot)
+    }
+
+    pub(super) fn modern_array_slot(&self, name: &str) -> Result<u32, String> {
+        let binding = self.checked_binding(name)?;
+
+        if !binding.array {
+            return Err(format!("{name} is not an array"));
+        }
+
+        Ok(binding.slot)
+    }
+
+    fn check_declaration(&self, name: &str) -> Result<(), String> {
+        check_name(name)?;
+
+        let m = self.modern.as_ref().unwrap();
+
+        if m.procedures.contains_key(&key(name)) {
+            return Err(format!("{name} is already a procedure"));
+        }
+
+        if m.scopes.last().unwrap().contains_key(&key(name)) {
+            return Err(format!("Duplicate declaration of {name}"));
+        }
+
+        Ok(())
+    }
+
+    fn insert_binding(&mut self, name: &str, binding: Binding) {
+        self.modern.as_mut().unwrap().scopes.last_mut().unwrap().insert(key(name), binding);
+    }
+
+    fn parse_type(&mut self, name: &str) -> Result<BasicType, String> {
+        let suffix = BasicType::from_name(name);
+
+        if self.peek() != &Token::As {
+            return Ok(suffix.unwrap_or(BasicType::Single));
+        }
+
+        self.advance();
+
+        let kind = match self.advance() {
+            Token::Ident(t) =>
+                match t.as_str() {
+                    "INTEGER" => BasicType::Integer,
+                    "SINGLE" => BasicType::Single,
+                    "DOUBLE" => BasicType::Double,
+                    "STRING" => BasicType::Text,
+                    "BOOLEAN" => BasicType::Boolean,
+
+                    _ => {
+                        return Err(format!("Unknown type {t}"));
+                    }
+                }
+
+            other => {
+                return Err(format!("Expected type after AS, got {other:?}"));
+            }
+        };
+
+        if suffix.is_some_and(|t| t != kind) {
+            return Err("Type suffix and AS type disagree".into());
+        }
+
+        Ok(kind)
+    }
+
+    fn emit_default(&mut self, kind: BasicType) -> Result<(), String> {
+        if kind == BasicType::Boolean {
+            self.emit_arg(Op::BoolConstant, 0);
+        } else if kind == BasicType::Text {
+            let index = self.chunk.string_constant(String::new())?;
+
+            self.emit_arg(Op::StringConstant, index);
+        } else {
+            let index = self.chunk.constant(0.0)?;
+            self.emit_arg(Op::Constant, index);
+        }
+
+        Ok(())
+    }
+
+    pub(super) fn modern_dim(&mut self) -> Result<(), String> {
+        self.modern_declaration(false)
+    }
+
+    pub(super) fn modern_const(&mut self) -> Result<(), String> {
+        self.modern_declaration(true)
+    }
+
+    fn modern_declaration(&mut self, read_only: bool) -> Result<(), String> {
+        loop {
+            let Token::Ident(name) = self.advance() else {
+                return Err("Expected name after DIM or CONST".into());
+            };
+
+            self.check_declaration(&name)?;
+
+            // 배열 선언
+            if self.peek() == &Token::LParen {
+                if read_only {
+                    return Err("CONST arrays are not supported".into());
+                }
+
+                if self.modern.as_ref().unwrap().scopes.len() != 1 {
+                    return Err("Only module-level arrays are supported".into());
+                }
+
+                self.array_args()?;
+
+                let kind = self.parse_type(&name)?;
+
+                let slot = u32::try_from(self.chunk.arrays.len()).map_err(|_| "Too many arrays")?;
+
+                self.chunk.arrays.push(format!("{}{}", key(&name), kind.suffix()));
+
+                self.insert_binding(&name, Binding {
+                    slot,
+                    kind,
+                    array: true,
+                    read_only: false,
+                });
+
+                self.emit_arg(Op::DimArray, slot);
+            } else {
+                // 일반 변수 또는 상수 선언
+                let kind = self.parse_type(&name)?;
+
+                if self.peek() == &Token::Eq {
+                    self.advance();
+                    self.expression(1)?;
+                } else if read_only {
+                    return Err("CONST requires an initializer".into());
+                } else {
+                    self.emit_default(kind)?;
+                }
+
+                let slot = self.allocate_scalar(&name, kind)?;
+
+                self.insert_binding(&name, Binding {
+                    slot,
+                    kind,
+                    array: false,
+                    read_only,
+                });
+
+                // 선언 시 최초 값 저장
+                self.emit_arg(Op::SetGlobal, slot);
+            }
+
+            if self.peek() != &Token::Comma {
+                break;
+            }
+
+            self.advance();
+        }
+
+        Ok(())
+    }
+}
+
+impl Compiler {
+    fn push_block(&mut self, block: ScopeBlock) {
+        let m = self.modern.as_mut().unwrap();
+
+        m.blocks.push(block);
+
+        // 새로운 Lexical Scope 진입
+        m.scopes.push(HashMap::new());
+    }
+
+    fn pop_block(&mut self) -> Result<ScopeBlock, String> {
+        let m = self.modern.as_mut().unwrap();
+
+        let block = m.blocks.pop().ok_or("Unexpected block terminator")?;
+
+        // 현재 스코프 제거
+        m.scopes.pop();
+
+        Ok(block)
+    }
+
+    fn modern_line(&mut self) -> Result<(), String> {
+        let start = self.chunk.code.len();
+
+        use Token::*;
+
+        match self.peek().clone() {
+            If => {
+                self.advance();
+
+                self.expression(1)?;
+
+                self.expect(Then)?;
+                self.expect(Eof)?;
+
+                let false_patch = self.emit_arg(Op::JumpIfFalse, 0);
+
+                self.push_block(ScopeBlock::If {
+                    false_patch,
+                    end_patch: None,
+                });
+            }
+
+            Else => {
+                self.advance();
+                self.expect(Eof)?;
+
+                let ScopeBlock::If { false_patch, end_patch: None } = self.pop_block()? else {
+                    return Err("ELSE without matching IF".into());
+                };
+
+                let end_patch = self.emit_arg(Op::Jump, 0);
+
+                let address = self.address()?;
+
+                self.chunk.patch(false_patch, address);
+
+                self.push_block(ScopeBlock::If {
+                    false_patch,
+                    end_patch: Some(end_patch),
+                });
+            }
+
+            For => {
+                self.advance();
+
+                self.for_statement()?;
+                self.expect(Eof)?;
+
+                self.push_block(ScopeBlock::For);
+            }
+
+            Next => {
+                self.advance();
+
+                if !matches!(self.pop_block()?, ScopeBlock::For) {
+                    return Err("NEXT without matching FOR".into());
+                }
+
+                let name = match self.peek().clone() {
+                    Ident(name) => {
+                        self.advance();
+                        Some(name)
+                    }
+
+                    Eof => None,
+
+                    _ => {
+                        return Err("Expected NEXT variable".into());
+                    }
+                };
+
+                self.expect(Eof)?;
+
+                self.close_for(name)?;
+            }
+
+            While => {
+                self.advance();
+
+                self.while_statement()?;
+                self.expect(Eof)?;
+
+                self.push_block(ScopeBlock::While);
+            }
+
+            Wend => {
+                self.advance();
+                self.expect(Eof)?;
+
+                if !matches!(self.pop_block()?, ScopeBlock::While) {
+                    return Err("WEND without matching WHILE".into());
+                }
+
+                self.wend_statement()?;
+            }
+
+            Block => {
+                self.advance();
+                self.expect(Eof)?;
+
+                self.push_block(ScopeBlock::Plain);
+            }
+
+            Sub | Function => {
+                let returns_value = self.advance() == Function;
+
+                self.begin_procedure(returns_value)?;
+            }
+
+            End => {
+                self.advance();
+
+                match self.advance() {
+                    If => {
+                        self.expect(Eof)?;
+
+                        let ScopeBlock::If { false_patch, end_patch } = self.pop_block()? else {
+                            return Err("END IF without IF".into());
+                        };
+
+                        let address = self.address()?;
+
+                        self.chunk.patch(end_patch.unwrap_or(false_patch), address);
+                    }
+
+                    Block => {
+                        self.expect(Eof)?;
+
+                        if !matches!(self.pop_block()?, ScopeBlock::Plain) {
+                            return Err("END BLOCK without BLOCK".into());
+                        }
+                    }
+
+                    Sub => {
+                        self.end_procedure(false)?;
+                    }
+
+                    Function => {
+                        self.end_procedure(true)?;
+                    }
+
+                    Eof => {
+                        self.emit(Op::Halt);
+                    }
+
+                    other => {
+                        return Err(format!("Unexpected token after END: {other:?}"));
+                    }
+                }
+            }
+
+            // 기존 BASIC 명령어 처리기 재활용
+            _ => {
+                return self.compile_line();
+            }
+        }
+
+        let end = self.chunk.code.len();
+
+        if start < end {
+            self.chunk.statements.push(StatementSpan {
+                start,
+                end,
+            });
+        }
+
+        Ok(())
+    }
+}
+
+impl Compiler {
+    fn begin_procedure(&mut self, returns_value: bool) -> Result<(), String> {
+        let m = self.modern.as_ref().unwrap();
+
+        if m.active.is_some() || !m.blocks.is_empty() {
+            return Err("Procedures must be declared at module level".into());
+        }
+
+        let Token::Ident(name) = self.advance() else {
+            return Err("Expected procedure name".into());
+        };
+
+        let signature = *self.modern
+            .as_ref()
+            .unwrap()
+            .procedures.get(&name)
+            .ok_or("Missing procedure declaration")?;
+
+        // 프로시저용 스코프 생성
+        self.modern.as_mut().unwrap().scopes.push(HashMap::new());
+
+        let mut params = Vec::new();
+
+        self.expect(Token::LParen)?;
+
+        if self.peek() != &Token::RParen {
+            loop {
+                let Token::Ident(param) = self.advance() else {
+                    return Err("Expected parameter name".into());
+                };
+
+                self.check_declaration(&param)?;
+
+                if params.len() >= 255 {
+                    return Err("Too many parameters".into());
+                }
+
+                let kind = self.parse_type(&param)?;
+
+                let slot = LOCAL_SLOT | (params.len() as u32);
+
+                params.push(kind);
+
+                self.insert_binding(&param, Binding {
+                    slot,
+                    kind,
+                    array: false,
+                    read_only: false,
+                });
+
+                if self.peek() != &Token::Comma {
+                    break;
+                }
+
+                self.advance();
+            }
+        }
+
+        self.expect(Token::RParen)?;
+
+        let result_type = if returns_value { self.parse_type(&name)? } else { BasicType::Single };
+
+        self.expect(Token::Eof)?;
+
+        // 일반 실행 흐름에서 함수 본문 건너뛰기
+        let skip = self.emit_arg(Op::Jump, 0);
+
+        let definition = self.chunk.functions.len();
+
+        let entry = self.address()? as usize;
+
+        self.chunk.functions.push(UserFunction {
+            slot: signature.slot,
+            entry,
+
+            local_types: params.clone(),
+            params,
+
+            result_type,
+            modern: true,
+            returns_value,
+        });
+
+        self.modern.as_mut().unwrap().active = Some(Procedure {
+            definition,
+            skip,
+            returns_value,
+            result_type,
+        });
+
+        Ok(())
+    }
+
+    fn end_procedure(&mut self, returns_value: bool) -> Result<(), String> {
+        self.expect(Token::Eof)?;
+
+        let m = self.modern.as_mut().unwrap();
+
+        if !m.blocks.is_empty() {
+            return Err("Close all blocks before ending procedure".into());
+        }
+
+        let active = m.active.take().ok_or("END without procedure")?;
+
+        if active.returns_value != returns_value {
+            return Err("Procedure terminator mismatch".into());
+        }
+
+        m.scopes.pop();
+
+        // 명시적 RETURN 없이 FUNCTION이 종료되면
+        // 기본값을 반환
+        if returns_value {
+            self.emit_default(active.result_type)?;
+        }
+
+        self.emit(Op::ReturnFn);
+
+        let end = self.address()?;
+
+        self.chunk.patch(active.skip, end);
+
+        Ok(())
+    }
+
+    pub(super) fn modern_has_procedure(&self, name: &str) -> bool {
+        self.modern.as_ref().unwrap().procedures.contains_key(name)
+    }
+
+    pub(super) fn modern_call(&mut self, name: &str, statement: bool) -> Result<(), String> {
+        let signature = *self.modern
+            .as_ref()
+            .unwrap()
+            .procedures.get(name)
+            .ok_or_else(|| { format!("Undefined procedure {name}") })?;
+
+        if signature.returns_value == statement {
+            return Err(
+                (
+                    if statement {
+                        "FUNCTION must be used in an expression"
+                    } else {
+                        "SUB must be invoked with CALL"
+                    }
+                ).into()
+            );
+        }
+
+        self.expect(Token::LParen)?;
+
+        let mut argc = 0u32;
+
+        if self.peek() != &Token::RParen {
+            loop {
+                if argc >= 255 {
+                    return Err("Too many arguments".into());
+                }
+
+                self.expression(1)?;
+
+                argc += 1;
+
+                if self.peek() != &Token::Comma {
+                    break;
+                }
+
+                self.advance();
+            }
+        }
+
+        self.expect(Token::RParen)?;
+
+        self.modern.as_mut().unwrap().calls.push((signature.slot, argc, self.line));
+
+        self.emit_arg(Op::CallUser, ((signature.slot as u32) << 8) | argc);
+
+        Ok(())
+    }
+
+    pub(super) fn modern_call_statement(&mut self) -> Result<(), String> {
+        let Token::Ident(name) = self.advance() else {
+            return Err("Expected SUB name after CALL".into());
+        };
+
+        self.modern_call(&name, true)
+    }
+
+    pub(super) fn modern_return(&mut self) -> Result<(), String> {
+        let returns_value = self.modern
+            .as_ref()
+            .unwrap()
+            .active.as_ref()
+            .ok_or("RETURN outside procedure")?.returns_value;
+
+        if returns_value {
+            self.expression(1)?;
+        } else if !self.at_statement_end() {
+            return Err("SUB cannot return a value".into());
+        }
+
+        self.emit(Op::ReturnFn);
+
+        Ok(())
+    }
+}

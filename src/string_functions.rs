@@ -196,11 +196,14 @@ pub fn call(id: usize, args: &[Value]) -> Result<Value, String> {
         // 문자 반복
         "STRING$" => {
             let count = length(&args[0])?;
-
             let c = match &args[1] {
                 Number(_) => { char::from(length(&args[1])? as u8) }
 
                 Text(s) => { s.chars().next().ok_or("Illegal function call")? }
+
+                Value::Boolean(_) => {
+                    return Err("Type mismatch".into());
+                }
             };
 
             Text(c.to_string().repeat(count))
@@ -257,6 +260,10 @@ pub fn call(id: usize, args: &[Value]) -> Result<Value, String> {
                         .unwrap_or_default();
 
                     Text(value)
+                }
+
+                Value::Boolean(_) => {
+                    return Err("Type mismatch".into());
                 }
             }
         }
