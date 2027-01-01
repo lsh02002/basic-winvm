@@ -1,0 +1,90 @@
+use super::{ Chunk, Op, Value, Vm, VmStatus };
+use std::io::Cursor;
+
+fn step(vm: &mut Vm) -> VmStatus {
+    let mut input = Cursor::new(Vec::<u8>::new());
+    let mut output = Vec::new();
+    vm.step(&mut input, &mut output).expect("execute opcode")
+}
+
+#[test]
+fn constant_and_arithmetic_dispatch() {
+    let mut chunk = Chunk::default();
+    let a = chunk.constant(6.0).unwrap();
+    let b = chunk.constant(7.0).unwrap();
+    chunk.emit_arg(Op::Constant, a, 1);
+    chunk.emit_arg(Op::Constant, b, 1);
+    chunk.emit(Op::Mul, 1);
+    chunk.emit(Op::Halt, 2);
+
+    let mut vm = Vm::new(&chunk);
+    assert_eq!(step(&mut vm), VmStatus::Running);
+    assert_eq!(vm.ip, 5);
+    assert_eq!(vm.stack, vec![Value::Number(6.0)]);
+    assert_eq!(step(&mut vm), VmStatus::Running);
+    assert_eq!(vm.ip, 10);
+    assert_eq!(step(&mut vm), VmStatus::Running);
+    assert_eq!(vm.stack, vec![Value::Number(42.0)]);
+    assert_eq!(step(&mut vm), VmStatus::Halted);
+}
+
+#[test]
+fn comparisons_preserve_legacy_and_modern_types() {
+    for modern in [false, true] {
+        let mut chunk = Chunk::default();
+        chunk.modern = modern;
+        let n = chunk.constant(2.0).unwrap();
+        chunk.emit_arg(Op::Constant, n, 1);
+        chunk.emit_arg(Op::Constant, n, 1);
+        chunk.emit(Op::Eq, 1);
+        chunk.emit(Op::Halt, 1);
+
+        let mut vm = Vm::new(&chunk);
+        for _ in 0..3 {
+            assert_eq!(step(&mut vm), VmStatus::Running);
+        }
+        let expected = if modern { Value::Boolean(true) } else { Value::Number(-1.0) };
+        assert_eq!(vm.stack, vec![expected]);
+    }
+}
+
+#[test]
+fn terminal_status_dispatch() {
+    for (opcode, expected) in [
+        (Op::Stop, VmStatus::Stopped),
+        (Op::Halt, VmStatus::Halted),
+        (Op::System, VmStatus::SystemExit),
+    ] {
+        let mut chunk = Chunk::default();
+        chunk.emit(opcode, 1);
+        let mut vm = Vm::new(&chunk);
+        assert_eq!(step(&mut vm), expected);
+        assert_eq!(vm.ip, 1);
+    }
+}
+
+#[test]
+fn records_and_call_frames() {
+    let chunk = crate::compiler
+        ::compile(
+            r#"
+Type Pair
+    X As Integer
+End Type
+
+Dim p As Pair
+p.X = 12
+Print Twice(p.X)
+
+Function Twice(n As Integer) As Integer
+    Dim x As Integer = n + 1
+    Return x + x
+End Function
+"#
+        )
+        .expect("compile sample");
+    let mut input = Cursor::new(Vec::<u8>::new());
+    let mut output = Vec::new();
+    Vm::new(&chunk).run_with_input(&mut input, &mut output).expect("run sample");
+    assert_eq!(String::from_utf8(output).unwrap().replace('\r', ""), "26\n");
+}

@@ -1,0 +1,295 @@
+// Execution loop and exhaustive opcode dispatch.
+use super::{ Vm, VmStatus, Op, BufRead, Write, io };
+
+impl Vm {
+    pub fn run(&mut self, out: &mut impl Write) -> Result<(), String> {
+        let stdin = io::stdin();
+
+        self.run_with_input(&mut stdin.lock(), out)
+    }
+
+    pub fn run_with_input(
+        &mut self,
+        input: &mut impl BufRead,
+        out: &mut impl Write
+    ) -> Result<(), String> {
+        self.run_until_stop(input, out)?;
+        Ok(())
+    }
+
+    pub fn run_until_stop(
+        &mut self,
+        input: &mut impl BufRead,
+        out: &mut impl Write
+    ) -> Result<VmStatus, String> {
+        let result = self.run_loop(input, out);
+
+        // 종료, 중단, 오류 발생 시 복구
+        let cleanup = self.leave_raw_mode();
+
+        match result {
+            Ok(status) => {
+                cleanup?;
+                Ok(status)
+            }
+
+            Err(error) => Err(error),
+        }
+    }
+
+    pub fn run_loop(
+        &mut self,
+        input: &mut impl BufRead,
+        out: &mut impl Write
+    ) -> Result<VmStatus, String> {
+        loop {
+            if let Some(graphics) = self.graphics.as_mut() {
+                graphics.tick()?;
+            }
+
+            if self.stack.is_empty() && self.fn_stack.is_empty() {
+                let is_statement_start = self.chunk.statements
+                    .binary_search_by_key(&self.ip, |statement| statement.start)
+                    .is_ok();
+
+                if is_statement_start {
+                    self.poll_key_traps()?;
+                }
+            }
+
+            let offset = self.ip;
+
+            if self.trace_enabled {
+                if let Some(&line) = self.chunk.lines.get(offset) {
+                    let is_line_start =
+                        offset == 0 || self.chunk.lines.get(offset - 1).copied() != Some(line);
+
+                    let is_implicit_halt =
+                        offset + 1 == self.chunk.code.len() &&
+                        self.chunk.code.get(offset) == Some(&(Op::Halt as u8));
+
+                    if is_line_start && !is_implicit_halt {
+                        self.write_text(out, &format!("[{line}]"))?;
+
+                        out.flush().map_err(|e| e.to_string())?;
+                    }
+                }
+            }
+
+            let stack_depth = self.stack.len();
+
+            // step은 반복당 반드시 한 번만 호출
+            let status = match self.step(input, out) {
+                Ok(status) => status,
+
+                Err(e) => {
+                    let offset = self.fn_stack
+                        .first()
+                        .filter(|frame| !frame.modern)
+                        .map(|frame| frame.call_site)
+                        .unwrap_or(offset);
+
+                    self.fn_stack.clear();
+
+                    let opcode = self.chunk.code
+                        .get(offset)
+                        .and_then(|&byte| Op::decode(byte).ok());
+
+                    if e != "Interrupted" {
+                        self.last_error_code = crate::builtins::error_code(&e);
+
+                        self.last_error_line = self.chunk.lines.get(offset).copied().unwrap_or(0);
+                    }
+
+                    if let Some(handler) = self.error_handler {
+                        // 오류 처리 루틴에서 발생한 오류는
+                        // 다시 처리하지 않음
+                        if
+                            self.error_frame.is_none() &&
+                            e != "Interrupted" &&
+                            opcode.is_some() &&
+                            offset < self.chunk.lines.len()
+                        {
+                            let frame = self.make_error_frame(offset, e.clone());
+
+                            self.stack.clear();
+
+                            self.error_frame = Some(frame);
+
+                            self.jump(handler)?;
+
+                            continue;
+                        }
+                    }
+
+                    let line = self.chunk.lines.get(offset).copied().unwrap_or(0);
+
+                    return Err(
+                        format!(
+                            "line {line} (byte {offset}, \
+                        opcode {opcode:?}, \
+                        stack depth {stack_depth}): {e}"
+                        )
+                    );
+                }
+            };
+
+            match status {
+                VmStatus::Running => {}
+
+                VmStatus::Stopped => {
+                    self.leave_raw_mode()?;
+
+                    let line = self.chunk.lines.get(offset).copied().unwrap_or(0);
+
+                    writeln!(out, "Break in {line}").map_err(|e| e.to_string())?;
+
+                    self.print_col = 0;
+
+                    self.screen_row = (self.screen_row + 1).min(25);
+
+                    return Ok(VmStatus::Stopped);
+                }
+
+                VmStatus::Halted => {
+                    self.files.close_all()?;
+
+                    if self.graphics.is_some() {
+                        self.leave_raw_mode()?;
+                        out.flush().map_err(|e| e.to_string())?;
+
+                        if let Some(graphics) = self.graphics.as_mut() {
+                            graphics.wait_until_closed()?;
+                        }
+
+                        self.graphics = None;
+                    }
+
+                    return Ok(VmStatus::Halted);
+                }
+
+                VmStatus::SystemExit => {
+                    self.files.close_all()?;
+                    self.leave_raw_mode()?;
+                    self.graphics = None;
+
+                    out.flush().map_err(|e| e.to_string())?;
+
+                    return Ok(VmStatus::SystemExit);
+                }
+            }
+        }
+    }
+
+    pub(super) fn step(
+        &mut self,
+        input: &mut impl BufRead,
+        out: &mut impl Write
+    ) -> Result<VmStatus, String> {
+        use Op::*;
+        let byte = *self.chunk.code.get(self.ip).ok_or("instruction pointer out of bounds")?;
+        self.ip += 1;
+        let opcode = Op::decode(byte)?;
+        match opcode {
+            Constant | StringConstant | GetGlobal | SetGlobal | BoolConstant | ParseBoolean =>
+                self.execute_stack(opcode),
+            | Neg
+            | And
+            | Or
+            | Xor
+            | Eqv
+            | Imp
+            | Not
+            | Pow
+            | Mod
+            | IntDiv
+            | Add
+            | Sub
+            | Mul
+            | Div
+            | Eq
+            | Ne
+            | Lt
+            | Le
+            | Gt
+            | Ge => self.execute_arithmetic(opcode),
+            | Print
+            | PrintComma
+            | PrintSemi
+            | PrintTab
+            | PrintSpc
+            | PrintNewline
+            | PrintUsing
+            | PrintZone
+            | List
+            | Input
+            | InputString
+            | InputRaw
+            | InputStringRaw
+            | PrintString
+            | Locate
+            | Cls
+            | Color => {
+                self.execute_console(opcode, input, out)
+            }
+            | Jump
+            | JumpIfFalse
+            | ForCheck
+            | Tron
+            | Troff
+            | OnGoto
+            | OnGosub
+            | Gosub
+            | Return
+            | Stop
+            | Halt
+            | System => self.execute_control_flow(opcode),
+            ReadData | DimArray | GetArray | SetArray | RestoreData => {
+                self.execute_arrays_data(opcode)
+            }
+            | InkeyString
+            | InputDollar
+            | OnKeyGosub
+            | ClearKeyHandler
+            | KeyOn
+            | KeyOff
+            | KeyStop
+            | KeyDefine
+            | KeyDisplay => self.execute_keyboard(opcode, out),
+            SetErrorHandler | ClearErrorHandler | Resume | ResumeNext | ResumeAt | RaiseError =>
+                self.execute_errors(opcode),
+            CallString | CallBuiltin | Randomize => self.execute_functions(opcode),
+            DefineFn | CallUser | GetLocal | SetLocal | ReturnFn => self.execute_call_frame(opcode),
+            | Screen
+            | Pset
+            | Preset
+            | Point
+            | Line
+            | Circle
+            | Paint
+            | Pcopy
+            | ScreenChar
+            | Draw
+            | Width
+            | Palette
+            | GetSprite
+            | PutSprite
+            | MapCoord
+            | SetView
+            | SetWindow
+            | PointCoord => self.execute_graphics(opcode),
+            | OpenFile
+            | CloseFile
+            | CloseAll
+            | FileWrite
+            | FileFinish
+            | FileRead
+            | KillFile
+            | RenameFile
+            | FilesList => self.execute_file(opcode, out),
+            Poke | DefSeg => self.execute_memory(opcode),
+            Beep | SetTime | PlayMusic | Sound => self.execute_system(opcode, out),
+            NewRecord | GetField | SetFieldPath => self.execute_record(opcode),
+        }
+    }
+}
