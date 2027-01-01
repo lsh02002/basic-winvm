@@ -28,6 +28,7 @@ mod memory;
 mod system;
 mod record;
 mod basic_event;
+mod exception;
 
 const MEMORY_SIZE: usize = 1024 * 1024;
 const DEFAULT_SEGMENT: u16 = 0x1000;
@@ -71,6 +72,33 @@ struct KeyTrap {
 struct ReturnFrame {
     ip: usize,
     key: Option<usize>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ExceptionPhase {
+    Body,
+    Catch,
+    Finally,
+}
+
+struct ExceptionRecord {
+    message: String,
+    offset: usize,
+}
+
+enum PendingExit {
+    Normal,
+    Exception(ExceptionRecord),
+    Return(Option<Value>),
+}
+
+struct TryFrame {
+    region: usize,
+    frame_depth: usize,
+    stack_depth: usize,
+    phase: ExceptionPhase,
+    caught: Option<ExceptionRecord>,
+    pending: Option<PendingExit>,
 }
 
 struct FnFrame {
@@ -130,6 +158,8 @@ pub struct Vm {
     music: PlayState,
     objects: Vec<ObjectInstance>,
     object_cells: usize,
+    try_stack: Vec<TryFrame>,
+    propagating_exception: Option<ExceptionRecord>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -220,6 +250,8 @@ impl Vm {
             music: PlayState::default(),
             objects: Vec::new(),
             object_cells: 0,
+            try_stack: Vec::new(),
+            propagating_exception: None,
         }
     }
 }

@@ -1,5 +1,5 @@
 // Execution loop and exhaustive opcode dispatch.
-use super::{ Vm, VmStatus, Op, BufRead, Write, io };
+use super::{ Vm, VmStatus, Op, BufRead, Write, io, ExceptionRecord };
 
 impl Vm {
     pub fn run(&mut self, out: &mut impl Write) -> Result<(), String> {
@@ -83,6 +83,43 @@ impl Vm {
                 Ok(status) => status,
 
                 Err(e) => {
+                    let mut e = e;
+                    let mut offset = offset;
+
+                    if self.chunk.modern {
+                        let propagated = self.propagating_exception.take();
+
+                        let explicit_throw =
+                            self.chunk.code.get(offset) == Some(&(Op::Throw as u8));
+
+                        if e != "Interrupted" || explicit_throw || propagated.is_some() {
+                            let exception = propagated.unwrap_or(ExceptionRecord {
+                                message: e,
+                                offset,
+                            });
+
+                            self.last_error_code = crate::builtins::error_code(&exception.message);
+                            self.last_error_line = self.chunk.lines
+                                .get(exception.offset)
+                                .copied()
+                                .unwrap_or(0);
+
+                            match self.dispatch_exception(exception)? {
+                                None => {
+                                    continue;
+                                }
+
+                                Some(unhandled) => {
+                                    e = unhandled.message;
+                                    offset = unhandled.offset;
+                                }
+                            }
+                        }
+
+                        self.try_stack.clear();
+                    }
+
+                    // 이하 기존 오류 처리 코드 유지
                     let offset = self.fn_stack
                         .first()
                         .filter(|frame| !frame.modern)
@@ -292,6 +329,9 @@ impl Vm {
             NewRecord | GetField | SetFieldPath | NewObject | NullObject =>
                 self.execute_record(opcode),
             AddHandler | RemoveHandler | RaiseEvent => self.execute_event(opcode),
+            EnterTry | LeaveTry | EndFinally | Throw | GetException => {
+                self.execute_exception(opcode)
+            }
         }
     }
 }

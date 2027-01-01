@@ -1,5 +1,5 @@
-use super::{Chunk, Op, RecordField, RecordType};
-use crate::value::{BasicType, Value};
+use super::{ Chunk, Op, RecordField, RecordType };
+use crate::value::{ BasicType, Value };
 
 #[test]
 fn existing_opcode_ids_and_operands_are_stable() {
@@ -124,6 +124,16 @@ fn existing_opcode_ids_and_operands_are_stable() {
         (Op::NewRecord, true),
         (Op::GetField, true),
         (Op::SetFieldPath, true),
+        (Op::NewObject, true),
+        (Op::NullObject, true),
+        (Op::AddHandler, true),
+        (Op::RemoveHandler, true),
+        (Op::RaiseEvent, true),
+        (Op::EnterTry, true),
+        (Op::LeaveTry, false),
+        (Op::EndFinally, false),
+        (Op::Throw, false),
+        (Op::GetException, false),
     ];
 
     for (id, &(op, has_operand)) in expected.iter().enumerate() {
@@ -135,7 +145,7 @@ fn existing_opcode_ids_and_operands_are_stable() {
 
 #[test]
 fn unknown_opcodes_are_rejected() {
-    for byte in 119u8..=255 {
+    for byte in 129u8..=255 {
         assert_eq!(Op::decode(byte), Err(format!("unknown opcode {byte}")));
     }
 }
@@ -184,12 +194,14 @@ fn disassembly_preserves_offsets_annotations_and_line_numbers() {
 
     assert_eq!(
         chunk.disassemble(),
-        Ok(concat!(
-            "0000      7  Constant 0 (12.5)\n",
-            "0005      7  StringConstant 0 (\"ABC\")\n",
-            "0010      8  GetGlobal 0 (N%)\n",
-            "0015      9  Halt\n",
-        ).into())
+        Ok(
+            concat!(
+                "0000      7  Constant 0 (12.5)\n",
+                "0005      7  StringConstant 0 (\"ABC\")\n",
+                "0010      8  GetGlobal 0 (N%)\n",
+                "0015      9  Halt\n"
+            ).into()
+        )
     );
 }
 
@@ -234,7 +246,7 @@ fn default_values_include_nested_records() {
         name: "OUTER".into(),
         fields: vec![
             RecordField { name: "ITEM".into(), kind: BasicType::Record(0) },
-            RecordField { name: "FLAG".into(), kind: BasicType::Boolean },
+            RecordField { name: "FLAG".into(), kind: BasicType::Boolean }
         ],
         cells: 2,
         depth: 2,
@@ -247,7 +259,7 @@ fn default_values_include_nested_records() {
             type_id: 1,
             fields: vec![
                 Value::Record { type_id: 0, fields: vec![Value::Text(String::new())] },
-                Value::Boolean(false),
+                Value::Boolean(false)
             ],
         })
     );

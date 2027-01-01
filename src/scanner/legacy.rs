@@ -25,6 +25,10 @@ pub fn scan_legacy(source: &str) -> Result<Vec<Token>, String> {
             Token::RemoveHandler => "REMOVEHANDLER",
             Token::RaiseEvent => "RAISEEVENT",
             Token::AddressOf => "ADDRESSOF",
+            Token::Try => "TRY",
+            Token::Catch => "CATCH",
+            Token::Finally => "FINALLY",
+            Token::Throw => "THROW",
             _ => {
                 continue;
             }

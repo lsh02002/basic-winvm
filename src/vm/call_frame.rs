@@ -92,6 +92,11 @@ impl Vm {
             .map(|(value, kind)| kind.coerce(value))
             .collect::<Result<Vec<Value>, String>>()?;
 
+        if self.chunk.method_slots.contains(&slot) {
+            let receiver = args.first().ok_or("Missing method receiver")?;
+            self.object_index(receiver)?;
+        }
+
         // 매개변수 이후의 지역 변수 초기화
         args.extend(
             function.local_types
@@ -129,6 +134,17 @@ impl Vm {
         }
 
         let result = if returns_value { Some(result_type.coerce(self.pop()?)?) } else { None };
+
+        self.finish_or_defer_return(result)
+    }
+
+    pub(super) fn complete_user_return(&mut self, result: Option<Value>) -> Result<(), String> {
+        let frame = self.fn_stack.last().ok_or("missing function frame")?;
+
+        if self.stack.len() != frame.stack_base || result.is_some() != frame.returns_value {
+            return Err("invalid function stack".into());
+        }
+
         let frame = self.fn_stack.pop().ok_or("missing function frame")?;
 
         if let Some(result) = result {
@@ -137,6 +153,7 @@ impl Vm {
 
         self.jump(frame.return_ip)?;
 
+        // 기존 Event 실행 기능 유지
         if let Some(dispatch) = frame.event_dispatch {
             self.continue_event(dispatch)?;
         }

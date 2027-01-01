@@ -1,4 +1,4 @@
-use super::{Compiler, Binding, BasicType, LOCAL_SLOT, key, check_name};
+use super::{ Compiler, Binding, BasicType, LOCAL_SLOT, key, check_name };
 
 impl Compiler {
     pub(in crate::compiler) fn modern_binding(&self, name: &str) -> Option<Binding> {
@@ -92,6 +92,10 @@ impl Compiler {
         check_name(name)?;
 
         let m = self.modern.as_ref().unwrap();
+
+        if m.class.is_some() && key(name) == "ME" {
+            return Err("ME is reserved for the method receiver".into());
+        }
 
         if m.modules.contains(&key(name)) {
             return Err(format!("name {name} is already a module"));

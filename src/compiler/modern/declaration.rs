@@ -95,8 +95,8 @@ impl Compiler {
 
                 let kind = self.parse_type(&name)?;
 
-                if matches!(kind, BasicType::Record(_)) {
-                    return Err("Arrays of records are not supported yet".into());
+                if matches!(kind, BasicType::Record(_) | BasicType::Object(_)) {
+                    return Err("Arrays of records or objects are not supported yet".into());
                 }
 
                 let slot = u32::try_from(self.chunk.arrays.len()).map_err(|_| "Too many arrays")?;

@@ -150,4 +150,9 @@ define_opcodes! {
     AddHandler    = 121 => true,
     RemoveHandler = 122 => true,
     RaiseEvent    = 123 => true,
+    EnterTry     = 124 => true,
+    LeaveTry     = 125 => false,
+    EndFinally   = 126 => false,
+    Throw        = 127 => false,
+    GetException = 128 => false,
 }

@@ -1,7 +1,7 @@
 use super::{ Compiler, ScopeBlock, Token, Op, StatementSpan, HashMap };
 
 impl Compiler {
-    fn push_block(&mut self, block: ScopeBlock) {
+    pub(super) fn push_block(&mut self, block: ScopeBlock) {
         let m = self.modern.as_mut().unwrap();
 
         m.blocks.push(block);
@@ -10,7 +10,7 @@ impl Compiler {
         m.scopes.push(HashMap::new());
     }
 
-    fn pop_block(&mut self) -> Result<ScopeBlock, String> {
+    pub(super) fn pop_block(&mut self) -> Result<ScopeBlock, String> {
         let m = self.modern.as_mut().unwrap();
 
         let block = m.blocks.pop().ok_or("Unexpected block terminator")?;
@@ -185,6 +185,8 @@ impl Compiler {
                         self.emit(Op::Halt);
                     }
 
+                    Try => self.modern_end_try()?,
+
                     other => {
                         return Err(format!("Unexpected token after END: {other:?}"));
                     }
@@ -194,6 +196,21 @@ impl Compiler {
             Class => {
                 self.advance();
                 self.begin_class()?;
+            }
+
+            Try => {
+                self.advance();
+                self.modern_begin_try()?;
+            }
+
+            Catch => {
+                self.advance();
+                self.modern_begin_catch()?;
+            }
+
+            Finally => {
+                self.advance();
+                self.modern_begin_finally()?;
             }
 
             // 기존 BASIC 명령어 처리기 재활용

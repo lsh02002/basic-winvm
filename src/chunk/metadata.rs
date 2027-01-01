@@ -45,3 +45,10 @@ pub struct EventBinding {
     pub handler_slot: usize,
     pub line: u32,
 }
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct TryRegion {
+    pub catch_ip: Option<u32>,
+    pub finally_ip: Option<u32>,
+    pub end_ip: u32,
+}

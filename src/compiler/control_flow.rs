@@ -1,5 +1,5 @@
 // Structured and legacy block compilation.
-use super::{Compiler, Op, Token, BasicType, StatementSpan, ForLoop, WhileLoop};
+use super::{ Compiler, Op, Token, BasicType, StatementSpan, ForLoop, WhileLoop };
 
 impl Compiler {
     pub(super) fn for_statement(&mut self) -> Result<(), String> {
@@ -14,7 +14,12 @@ impl Compiler {
         let name = self.typed_name(&name);
 
         // ★ 기존 name.ends_with('$') 검사 교체
-        if matches!(kind, BasicType::Text | BasicType::Boolean | BasicType::Record(_)) {
+        if
+            matches!(
+                kind,
+                BasicType::Text | BasicType::Boolean | BasicType::Record(_) | BasicType::Object(_)
+            )
+        {
             return Err("FOR requires a numeric variable".into());
         }
 

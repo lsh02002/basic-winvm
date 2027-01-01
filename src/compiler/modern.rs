@@ -13,6 +13,7 @@ mod namespace;
 mod class;
 mod property;
 mod event;
+mod exception;
 
 // 컴파일러 내부에서 지역 변수 슬롯을 구분하는 플래그
 pub(super) const LOCAL_SLOT: u32 = 0x8000_0000;
@@ -31,6 +32,13 @@ struct Signature {
     returns_value: bool,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TryPhase {
+    Body,
+    Catch,
+    Finally,
+}
+
 #[derive(Clone, Copy)]
 enum ScopeBlock {
     Plain,
@@ -42,6 +50,11 @@ enum ScopeBlock {
 
     For,
     While,
+
+    Try {
+        region: u32,
+        phase: TryPhase,
+    },
 }
 
 struct Procedure {
@@ -265,6 +278,14 @@ pub fn compile(source: &str) -> Result<Chunk, String> {
         lines.push((line, tokens));
     }
 
+    if property_body.is_some() {
+        return Err("Unclosed PROPERTY".into());
+    }
+
+    if class.is_some() {
+        return Err("Unclosed CLASS".into());
+    }
+
     if module.is_some() {
         return Err("unclosed MODULE".into());
     }
@@ -279,6 +300,10 @@ pub fn compile(source: &str) -> Result<Chunk, String> {
     }
 
     let m = c.modern.as_ref().unwrap();
+
+    if m.class.is_some() {
+        return Err("Unclosed CLASS".into());
+    }
 
     if m.record.is_some() {
         return Err("Unclosed TYPE or STRUCT declaration".into());
@@ -300,9 +325,11 @@ pub fn compile(source: &str) -> Result<Chunk, String> {
             .ok_or("Undefined procedure")?;
 
         if function.params.len() != (argc as usize) {
-            return Err(
-                format!("line {line}: expected {} arguments, got {argc}", function.params.len())
-            );
+            let hidden = c.chunk.method_slots.contains(&slot) as usize;
+            let expected = function.params.len().saturating_sub(hidden);
+            let actual = (argc as usize).saturating_sub(hidden);
+
+            return Err(format!("line {line}: expected {expected} arguments, got {actual}"));
         }
     }
 

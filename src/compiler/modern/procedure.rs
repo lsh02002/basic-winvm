@@ -8,6 +8,8 @@ use super::{
     Procedure,
     UserFunction,
     HashMap,
+    ScopeBlock,
+    TryPhase,
 };
 
 impl Compiler {
@@ -187,6 +189,22 @@ impl Compiler {
     }
 
     pub(in crate::compiler) fn modern_return(&mut self) -> Result<(), String> {
+        // Finally 내부에서 Return 금지
+        if
+            self.modern
+                .as_ref()
+                .unwrap()
+                .blocks.iter()
+                .any(|block| {
+                    matches!(block, ScopeBlock::Try {
+                        phase: TryPhase::Finally,
+                        ..
+                    })
+                })
+        {
+            return Err("RETURN is not allowed inside FINALLY".into());
+        }
+
         let returns_value = self.modern
             .as_ref()
             .unwrap()

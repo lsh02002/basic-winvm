@@ -126,4 +126,8 @@ pub enum Token {
     RemoveHandler,
     RaiseEvent,
     AddressOf,
+    Try,
+    Catch,
+    Finally,
+    Throw,
 }

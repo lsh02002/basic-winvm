@@ -18,6 +18,7 @@ pub use self::metadata::{
     UserFunction,
     EventDefinition,
     EventBinding,
+    TryRegion,
 };
 
 #[derive(Debug, Default, Clone)]
@@ -47,4 +48,5 @@ pub struct Chunk {
 
     pub events: Vec<EventDefinition>,
     pub event_bindings: Vec<EventBinding>,
+    pub try_regions: Vec<TryRegion>,
 }

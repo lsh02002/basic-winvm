@@ -56,6 +56,12 @@ impl Compiler {
                 | End
                 | Type
                 | Struct
+                | Class
+                | Property
+                | Event
+                | Try
+                | Catch
+                | Finally
                 | Module
                 | Import => {
                     return Err("Structural statements must start on their own line".into());
@@ -284,6 +290,9 @@ impl Compiler {
             }
             RaiseEvent if self.modern.is_some() => {
                 self.modern_raise_event()?;
+            }
+            Throw if self.modern.is_some() => {
+                self.modern_throw()?;
             }
             other => {
                 return Err(format!("expected statement, got {other:?}"));

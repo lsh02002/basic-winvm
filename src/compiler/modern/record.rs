@@ -202,6 +202,10 @@ impl Compiler {
             return Ok(());
         }
 
+        if self.tokens.get(self.pos + 2) == Some(&Token::LParen) {
+            return self.modern_method_call(name, false);
+        }
+
         let path = self.modern_member_path(name)?;
         let slot = self.modern_scalar_slot(name)?;
 
