@@ -198,8 +198,11 @@ impl Compiler {
     }
 
     pub(in crate::compiler) fn modern_read_member(&mut self, name: &str) -> Result<(), String> {
-        let path = self.modern_member_path(name)?;
+        if self.modern_try_property_get(name)? {
+            return Ok(());
+        }
 
+        let path = self.modern_member_path(name)?;
         let slot = self.modern_scalar_slot(name)?;
 
         self.emit_arg(Op::GetGlobal, slot);
@@ -212,10 +215,17 @@ impl Compiler {
     }
 
     pub(in crate::compiler) fn modern_assign_member(&mut self, name: String) -> Result<(), String> {
-        let path = self.modern_member_path(&name)?;
+        if self.modern_try_property_set(&name)? {
+            return Ok(());
+        }
 
+        let path = self.modern_member_path(&name)?;
         // Const 구조체의 필드 변경 방지
-        let slot = self.writable_global(name)?;
+        let slot = if matches!(self.checked_binding(&name)?.kind, BasicType::Object(_)) {
+            self.modern_scalar_slot(&name)?
+        } else {
+            self.writable_global(name)?
+        };
 
         self.expect(Token::Eq)?;
         self.expression(1)?;

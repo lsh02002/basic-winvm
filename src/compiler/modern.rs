@@ -11,6 +11,7 @@ mod procedure;
 mod record;
 mod namespace;
 mod class;
+mod property;
 
 // 컴파일러 내부에서 지역 변수 슬롯을 구분하는 플래그
 pub(super) const LOCAL_SLOT: u32 = 0x8000_0000;
@@ -142,6 +143,8 @@ pub fn compile(source: &str) -> Result<Chunk, String> {
 
     let mut lines = Vec::new();
     let mut module: Option<String> = None;
+    let mut class: Option<String> = None;
+    let mut property_body: Option<bool> = None;
 
     // 1차 처리: 토큰 분석과 프로시저 사전 등록
     for (index, raw) in source.lines().enumerate() {
@@ -150,6 +153,10 @@ pub fn compile(source: &str) -> Result<Chunk, String> {
         let tokens = scan(raw.trim_start_matches('\u{feff}').trim()).map_err(|e|
             format!("line {line}: {e}")
         )?;
+
+        let tokens = property
+            ::lower_property_line(tokens, &mut property_body, class.is_some())
+            .map_err(|e| format!("line {line}: {e}"))?;
 
         // 줄 번호 문법 금지
         if matches!(tokens.first(), Some(Token::Number(_))) {
@@ -186,6 +193,24 @@ pub fn compile(source: &str) -> Result<Chunk, String> {
                     )
                 );
             }
+            [Token::Class, Token::Ident(name), Token::Eof] => {
+                if class.is_some() {
+                    return Err(format!("line {line}: Nested CLASS is not supported"));
+                }
+
+                check_name(name)?;
+
+                class = Some(qualified(module.as_deref(), name));
+            }
+            [Token::Class, ..] => {
+                return Err(format!("line {line}: expected CLASS name"));
+            }
+
+            [Token::End, Token::Class, Token::Eof] => {
+                if class.take().is_none() {
+                    return Err(format!("line {line}: END CLASS without CLASS"));
+                }
+            }
             _ => {}
         }
 
@@ -203,7 +228,13 @@ pub fn compile(source: &str) -> Result<Chunk, String> {
 
             check_name(name)?;
 
-            let name = qualified(module.as_deref(), name);
+            // 클래스 또는 모듈 이름을 포함한 프로시저 이름 생성
+            let name = if let Some(class_name) = &class {
+                format!("{class_name}.{name}")
+            } else {
+                qualified(module.as_deref(), name)
+            };
+
             let slot = c.chunk.function_names.len();
 
             if slot > 0x00ff_ffff {
@@ -217,6 +248,11 @@ pub fn compile(source: &str) -> Result<Chunk, String> {
 
             if previous.is_some() {
                 return Err(format!("Duplicate procedure {name}"));
+            }
+
+            // 클래스 메서드 등록
+            if class.is_some() {
+                c.chunk.method_slots.push(slot);
             }
 
             c.chunk.function_names.push(name.clone());
@@ -268,6 +304,8 @@ pub fn compile(source: &str) -> Result<Chunk, String> {
             );
         }
     }
+
+    c.validate_class_properties()?;
 
     c.emit(Op::Halt);
 

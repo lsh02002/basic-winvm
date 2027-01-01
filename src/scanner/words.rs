@@ -113,6 +113,8 @@ fn keyword_or_ident(word: String) -> Option<Token> {
         "IMPORT" => Import,
         "CLASS" => Class,
         "NEW" => New,
+        "PROPERTY" => Property,
+        "SET" => Set,
         _ => Ident(word),
     };
 

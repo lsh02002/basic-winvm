@@ -118,5 +118,7 @@ pub enum Token {
     Module,
     Import,
     Class,
-    New
+    New,
+    Property,
+    Set,
 }

@@ -1,5 +1,5 @@
 // User-defined record creation and field access.
-use super::{ Vm, VmStatus, Chunk, Op, Value, BasicType };
+use super::{ Vm, VmStatus, Op, Value, BasicType };
 use super::ObjectInstance;
 
 impl Vm {

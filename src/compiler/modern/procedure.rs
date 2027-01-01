@@ -31,12 +31,12 @@ impl Compiler {
 
             None => (self.modern_symbol(&name), None),
         };
-        
+
         let signature = *self.modern
             .as_ref()
             .unwrap()
             .procedures.get(&symbol)
-            .ok_or("missing procedure declaration")?;
+            .ok_or_else(|| { format!("Missing procedure declaration: {symbol}") })?;
 
         // 프로시저용 스코프 생성
         self.modern.as_mut().unwrap().scopes.push(HashMap::new());
