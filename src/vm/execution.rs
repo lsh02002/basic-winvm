@@ -289,7 +289,8 @@ impl Vm {
             | FilesList => self.execute_file(opcode, out),
             Poke | DefSeg => self.execute_memory(opcode),
             Beep | SetTime | PlayMusic | Sound => self.execute_system(opcode, out),
-            NewRecord | GetField | SetFieldPath => self.execute_record(opcode),
+            NewRecord | GetField | SetFieldPath | NewObject | NullObject =>
+                self.execute_record(opcode),
         }
     }
 }

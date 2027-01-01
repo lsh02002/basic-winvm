@@ -1,4 +1,4 @@
-use super::{Compiler, Token, BasicType, Op, PendingRecord, RecordType, RecordField, check_name};
+use super::{ Compiler, Token, BasicType, Op, PendingRecord, RecordType, RecordField, check_name };
 
 impl Compiler {
     pub(super) fn record_identifier(&mut self) -> Result<String, String> {
@@ -170,13 +170,15 @@ impl Compiler {
             self.advance();
 
             let field_name = self.record_identifier()?;
+            let type_id = match kind {
+                BasicType::Record(id) | BasicType::Object(id) => id,
 
-            let BasicType::Record(type_id) = kind else {
-                return Err(format!("Field {field_name} requires a record"));
+                _ => {
+                    return Err(format!("Field {field_name} requires a record or object"));
+                }
             };
 
             let record = self.chunk.records.get(type_id as usize).ok_or("Invalid record type")?;
-
             let (index, field) = record.fields
                 .iter()
                 .enumerate()
@@ -228,5 +230,45 @@ impl Compiler {
         self.emit_arg(Op::SetGlobal, slot);
 
         Ok(())
+    }
+
+    pub(super) fn finish_record(
+        &mut self,
+        record: PendingRecord,
+        is_class: bool
+    ) -> Result<u32, String> {
+        if record.fields.is_empty() && !is_class {
+            return Err("Record type requires at least one field".into());
+        }
+
+        let mut cells = 1usize;
+        let mut depth = 1usize;
+
+        for field in &record.fields {
+            if let BasicType::Record(id) = field.kind {
+                let nested = self.chunk.records.get(id as usize).ok_or("Invalid nested record")?;
+
+                cells = cells.checked_add(nested.cells).ok_or("Record too large")?;
+
+                depth = depth.max(nested.depth + 1);
+            } else {
+                cells = cells.checked_add(1).ok_or("Record too large")?;
+            }
+
+            if cells > 4096 || depth > 32 {
+                return Err("Record too large or deeply nested".into());
+            }
+        }
+
+        let id = u32::try_from(self.chunk.records.len()).map_err(|_| "Too many types")?;
+
+        self.chunk.records.push(RecordType {
+            name: record.name,
+            fields: record.fields,
+            cells,
+            depth,
+        });
+
+        Ok(id)
     }
 }

@@ -145,4 +145,6 @@ define_opcodes! {
     NewRecord = 116 => true,
     GetField = 117 => true,
     SetFieldPath = 118 => true,
+    NewObject  = 119 => true,
+    NullObject = 120 => true,
 }

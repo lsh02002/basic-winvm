@@ -111,6 +111,8 @@ fn keyword_or_ident(word: String) -> Option<Token> {
         "STRUCT" => Struct,
         "MODULE" => Module,
         "IMPORT" => Import,
+        "CLASS" => Class,
+        "NEW" => New,
         _ => Ident(word),
     };
 

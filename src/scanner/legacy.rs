@@ -16,6 +16,8 @@ pub fn scan_legacy(source: &str) -> Result<Vec<Token>, String> {
             Token::Struct => "STRUCT",
             Token::Module => "MODULE",
             Token::Import => "IMPORT",
+            Token::Class => "CLASS",
+            Token::New => "NEW",
             _ => {
                 continue;
             }

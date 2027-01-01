@@ -10,6 +10,7 @@ mod control_flow;
 mod procedure;
 mod record;
 mod namespace;
+mod class;
 
 // 컴파일러 내부에서 지역 변수 슬롯을 구분하는 플래그
 pub(super) const LOCAL_SLOT: u32 = 0x8000_0000;
@@ -54,6 +55,11 @@ struct PendingRecord {
     fields: Vec<RecordField>,
 }
 
+struct PendingClass {
+    name: String,
+    type_id: Option<u32>,
+}
+
 pub(super) struct Modern {
     scopes: Vec<HashMap<String, Binding>>,
 
@@ -70,6 +76,7 @@ pub(super) struct Modern {
     active: Option<Procedure>,
 
     record: Option<PendingRecord>,
+    class: Option<PendingClass>,
 }
 
 impl Modern {
@@ -87,6 +94,7 @@ impl Modern {
             calls: Vec::new(),
             active: None,
             record: None,
+            class: None,
         }
     }
 }
@@ -267,4 +275,3 @@ pub fn compile(source: &str) -> Result<Chunk, String> {
 
     Ok(c.chunk)
 }
-    

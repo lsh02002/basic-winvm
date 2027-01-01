@@ -10,6 +10,8 @@ pub enum BasicType {
     Boolean,
 
     Record(u32),
+
+    Object(u32),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -22,6 +24,11 @@ pub enum Value {
         type_id: u32,
         fields: Vec<Value>,
     },
+
+    Object {
+        type_id: u32,
+        object_id: Option<usize>,
+    },
 }
 
 impl BasicType {
@@ -31,8 +38,8 @@ impl BasicType {
             Self::Single => '!',
             Self::Double => '#',
             Self::Text => '$',
-            Self::Boolean => '?',            
-            Self::Record(_) => '~',
+            Self::Boolean => '?',
+            Self::Record(_) | Self::Object(_) => '~',
         }
     }
 
@@ -63,12 +70,28 @@ impl BasicType {
                     fields: Vec::new(),
                 }
             }
+            Self::Object(type_id) =>
+                Value::Object {
+                    type_id,
+                    object_id: None,
+                },
             _ => Value::Number(0.0),
         }
     }
 
     pub fn coerce(self, value: Value) -> Result<Value, String> {
         match (self, value) {
+            (Self::Object(expected), Value::Object { type_id, object_id }) if
+                expected == type_id
+            => {
+                Ok(Value::Object {
+                    type_id,
+                    object_id,
+                })
+            }
+            (Self::Object(_), _) => {
+                Err("Type mismatch: expected object of declared class".into())
+            }
             (Self::Record(expected), Value::Record { type_id, fields }) if expected == type_id => {
                 Ok(Value::Record {
                     type_id,
@@ -103,7 +126,8 @@ impl BasicType {
 
                     Self::Single => { n as f32 as f64 }
                     Self::Double => n,
-                    Self::Text | Self::Boolean | Self::Record(_) => unreachable!(),
+                    Self::Text | Self::Boolean | Self::Record(_) | Self::Object(_) =>
+                        unreachable!(),
                 };
 
                 if !result.is_finite() {
@@ -125,6 +149,8 @@ impl std::fmt::Display for Value {
             Self::Text(s) => write!(f, "{s}"),
             Self::Boolean(v) => { f.write_str(if *v { "True" } else { "False" }) }
             Self::Record { type_id, .. } => { write!(f, "<record #{type_id}>") }
+            Self::Object { object_id: Some(id), .. } => { write!(f, "<object #{id}>") }
+            Self::Object { object_id: None, .. } => { f.write_str("Nothing") }
         }
     }
 }

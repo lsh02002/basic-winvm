@@ -1,8 +1,8 @@
 use crate::value::Value;
-use super::arguments::{length, position, text};
+use super::arguments::{ length, position, text };
 
 pub(super) fn call(name: &str, args: &[Value]) -> Result<Value, String> {
-    use Value::{Number, Text};
+    use Value::{ Number, Text };
 
     let result = match name {
         // 문자열 길이
@@ -79,10 +79,9 @@ pub(super) fn call(name: &str, args: &[Value]) -> Result<Value, String> {
             let count = length(&args[0])?;
             let c = match &args[1] {
                 Number(_) => { char::from(length(&args[1])? as u8) }
-
                 Text(s) => { s.chars().next().ok_or("Illegal function call")? }
 
-                Value::Boolean(_) | Value::Record { .. } => {
+                Value::Boolean(_) | Value::Record { .. } | Value::Object { .. } => {
                     return Err("Type mismatch".into());
                 }
             };

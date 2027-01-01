@@ -1,5 +1,5 @@
 // Precedence-climbing expression compiler.
-use super::{Compiler, Op, Token};
+use super::{ Compiler, Op, Token };
 
 impl Compiler {
     // Pratt / precedence climbing: prefix first, then infix while binding
@@ -96,6 +96,9 @@ impl Compiler {
             }
             False => {
                 self.emit_arg(Op::BoolConstant, 0);
+            }
+            New if self.modern.is_some() => {
+                self.modern_new_object()?;
             }
             other => {
                 return Err(format!("expected expression, got {other:?}"));

@@ -85,6 +85,11 @@ struct FnFrame {
     returns_value: bool,
 }
 
+struct ObjectInstance {
+    type_id: u32,
+    fields: Vec<Value>,
+}
+
 pub struct Vm {
     chunk: Chunk,
     ip: usize,
@@ -115,6 +120,8 @@ pub struct Vm {
     memory_segment: u16,
     clock_offset: f64,
     music: PlayState,
+    objects: Vec<ObjectInstance>,
+    object_cells: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -203,6 +210,8 @@ impl Vm {
             memory_segment: DEFAULT_SEGMENT,
             clock_offset: 0.0,
             music: PlayState::default(),
+            objects: Vec::new(),
+            object_cells: 0,
         }
     }
 }

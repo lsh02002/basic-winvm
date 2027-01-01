@@ -2,7 +2,7 @@ use crate::value::Value;
 use super::arguments::position;
 
 pub(super) fn call(name: &str, args: &[Value]) -> Result<Value, String> {
-    use Value::{Number, Text};
+    use Value::{ Number, Text };
 
     let result = match name {
         // 현재 날짜
@@ -36,7 +36,7 @@ pub(super) fn call(name: &str, args: &[Value]) -> Result<Value, String> {
                     Text(value)
                 }
 
-                Value::Boolean(_) | Value::Record { .. } => {
+                Value::Boolean(_) | Value::Record { .. } | Value::Object { .. } => {
                     return Err("Type mismatch".into());
                 }
             }

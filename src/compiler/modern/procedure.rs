@@ -1,4 +1,14 @@
-use super::{Compiler, Token, BasicType, Op, Binding, LOCAL_SLOT, Procedure, UserFunction, HashMap};
+use super::{
+    Compiler,
+    Token,
+    BasicType,
+    Op,
+    Binding,
+    LOCAL_SLOT,
+    Procedure,
+    UserFunction,
+    HashMap,
+};
 
 impl Compiler {
     pub(super) fn begin_procedure(&mut self, returns_value: bool) -> Result<(), String> {
@@ -16,7 +26,12 @@ impl Compiler {
             return Err("procedure name is already a module".into());
         }
 
-        let symbol = self.modern_symbol(&name);
+        let (symbol, receiver) = match self.modern.as_ref().unwrap().class.as_ref() {
+            Some(class) => (format!("{}.{}", class.name, name), class.type_id),
+
+            None => (self.modern_symbol(&name), None),
+        };
+        
         let signature = *self.modern
             .as_ref()
             .unwrap()
@@ -27,6 +42,19 @@ impl Compiler {
         self.modern.as_mut().unwrap().scopes.push(HashMap::new());
 
         let mut params = Vec::new();
+
+        if let Some(id) = receiver {
+            let kind = BasicType::Object(id);
+
+            params.push(kind);
+
+            self.insert_binding("ME", Binding {
+                slot: LOCAL_SLOT,
+                kind,
+                array: false,
+                read_only: true,
+            });
+        }
 
         self.expect(Token::LParen)?;
 
@@ -134,7 +162,11 @@ impl Compiler {
         self.modern.as_ref().unwrap().procedures.contains_key(&self.modern_symbol(name))
     }
 
-    pub(in crate::compiler) fn modern_call(&mut self, name: &str, statement: bool) -> Result<(), String> {
+    pub(in crate::compiler) fn modern_call(
+        &mut self,
+        name: &str,
+        statement: bool
+    ) -> Result<(), String> {
         let symbol = self.modern_symbol(name);
         let signature = *self.modern
             .as_ref()

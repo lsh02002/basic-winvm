@@ -1,4 +1,4 @@
-use super::{Compiler, ScopeBlock, Token, Op, StatementSpan, HashMap};
+use super::{ Compiler, ScopeBlock, Token, Op, StatementSpan, HashMap };
 
 impl Compiler {
     fn push_block(&mut self, block: ScopeBlock) {
@@ -22,7 +22,13 @@ impl Compiler {
     }
 
     pub(super) fn modern_line(&mut self) -> Result<(), String> {
-        if self.modern.as_ref().unwrap().record.is_some() {
+        let m = self.modern.as_ref().unwrap();
+
+        if m.class.is_some() && m.active.is_none() {
+            return self.modern_class_line();
+        }
+
+        if m.record.is_some() {
             return self.modern_record_line();
         }
 
@@ -183,6 +189,11 @@ impl Compiler {
                         return Err(format!("Unexpected token after END: {other:?}"));
                     }
                 }
+            }
+
+            Class => {
+                self.advance();
+                self.begin_class()?;
             }
 
             // 기존 BASIC 명령어 처리기 재활용

@@ -1,4 +1,4 @@
-use super::{Compiler, BasicType, Token, Op, Binding, key};
+use super::{ Compiler, BasicType, Token, Op, Binding, key };
 
 impl Compiler {
     pub(super) fn parse_type(&mut self, name: &str) -> Result<BasicType, String> {
@@ -28,7 +28,13 @@ impl Compiler {
                     .position(|record| record.name == t)
                     .ok_or_else(|| { format!("Unknown type {t}; declare TYPE first") })?;
 
-                BasicType::Record(u32::try_from(id).map_err(|_| "Too many record types")?)
+                let id = u32::try_from(id).map_err(|_| "Too many types")?;
+
+                if self.chunk.class_ids.contains(&id) {
+                    BasicType::Object(id)
+                } else {
+                    BasicType::Record(id)
+                }
             }
         };
 
@@ -40,7 +46,9 @@ impl Compiler {
     }
 
     pub(super) fn emit_default(&mut self, kind: BasicType) -> Result<(), String> {
-        if let BasicType::Record(type_id) = kind {
+        if let BasicType::Object(type_id) = kind {
+            self.emit_arg(Op::NullObject, type_id);
+        } else if let BasicType::Record(type_id) = kind {
             self.emit_arg(Op::NewRecord, type_id);
         } else if kind == BasicType::Boolean {
             self.emit_arg(Op::BoolConstant, 0);
