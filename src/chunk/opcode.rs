@@ -1,0 +1,148 @@
+// Each row: instruction = stable bytecode ID => has a u32 operand.
+// Do not change existing IDs. Add new instructions using unused IDs.
+macro_rules! define_opcodes {
+    ($($name:ident = $id:literal => $has_operand:literal,)+) => {
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        #[repr(u8)]
+        pub enum Op {
+            $($name = $id,)+
+        }
+
+        impl Op {
+            pub fn decode(byte: u8) -> Result<Self, String> {
+                match byte {
+                    $($id => Ok(Self::$name),)+
+                    _ => Err(format!("unknown opcode {}", byte)),
+                }
+            }
+
+            pub fn has_operand(self) -> bool {
+                match self {
+                    $(Self::$name => $has_operand,)+
+                }
+            }
+        }
+    };
+}
+
+define_opcodes! {
+    Constant = 0 => true,
+    GetGlobal = 1 => true,
+    SetGlobal = 2 => true,
+    Add = 3 => false,
+    Sub = 4 => false,
+    Mul = 5 => false,
+    Div = 6 => false,
+    Neg = 7 => false,
+    Eq = 8 => false,
+    Ne = 9 => false,
+    Lt = 10 => false,
+    Le = 11 => false,
+    Gt = 12 => false,
+    Ge = 13 => false,
+    Print = 14 => false,
+    Jump = 15 => true,
+    JumpIfFalse = 16 => true,
+    Halt = 17 => false,
+    ForCheck = 18 => false,
+    Input = 19 => false,
+    PrintString = 20 => true,
+    StringConstant = 21 => true,
+    InputString = 22 => false,
+    PrintComma = 23 => false,
+    PrintSemi = 24 => false,
+    PrintTab = 25 => false,
+    PrintSpc = 26 => false,
+    PrintNewline = 27 => false,
+    PrintZone = 28 => false,
+    Locate = 29 => true,
+    List = 30 => false,
+    Stop = 31 => false,
+    Cls = 32 => false,
+    Color = 33 => true,
+    InputRaw = 34 => false,
+    InputStringRaw = 35 => false,
+    Tron = 36 => false,
+    Troff = 37 => false,
+    InkeyString = 38 => false,
+    InputDollar = 39 => false,
+    ReadData = 40 => false,
+    DimArray = 41 => true,
+    GetArray = 42 => true,
+    SetArray = 43 => true,
+    OnGoto = 44 => true,
+    SetErrorHandler = 45 => true,
+    ClearErrorHandler = 46 => false,
+    Resume = 47 => false,
+    ResumeNext = 48 => false,
+    ResumeAt = 49 => true,
+    Gosub = 50 => true,
+    Return = 51 => false,
+    OnGosub = 52 => true,
+    OnKeyGosub = 53 => true,
+    ClearKeyHandler = 54 => false,
+    KeyOn = 55 => false,
+    KeyOff = 56 => false,
+    KeyStop = 57 => false,
+    CallString = 58 => true,
+    CallBuiltin = 59 => true,
+    Randomize = 60 => true,
+    RaiseError = 61 => false,
+    And = 62 => false,
+    Or = 63 => false,
+    Xor = 64 => false,
+    Mod = 65 => false,
+    Not = 66 => false,
+    Eqv = 67 => false,
+    Imp = 68 => false,
+    Pow = 69 => false,
+    IntDiv = 70 => false,
+    RestoreData = 71 => true,
+    DefineFn = 72 => true,
+    CallUser = 73 => true,
+    GetLocal = 74 => true,
+    ReturnFn = 75 => false,
+    Screen = 76 => true,
+    Pset = 77 => true,
+    Preset = 78 => true,
+    Point = 79 => false,
+    Line = 80 => true,
+    Circle = 81 => true,
+    Paint = 82 => true,
+    Pcopy = 83 => false,
+    GetSprite = 84 => true,
+    PutSprite = 85 => true,
+    Width = 86 => false,
+    Palette = 87 => true,
+    KeyDefine = 88 => false,
+    KeyDisplay = 89 => true,
+    MapCoord = 90 => true,
+    SetView = 91 => true,
+    SetWindow = 92 => true,
+    PointCoord = 93 => false,
+    ScreenChar = 94 => false,
+    Draw = 95 => false,
+    OpenFile = 96 => true,
+    CloseFile = 97 => false,
+    CloseAll = 98 => false,
+    FileWrite = 99 => true,
+    FileFinish = 100 => true,
+    FileRead = 101 => true,
+    KillFile = 102 => false,
+    RenameFile = 103 => false,
+    FilesList = 104 => false,
+    Poke = 105 => false,
+    DefSeg = 106 => true,
+    Beep = 107 => false,
+    System = 108 => false,
+    SetTime = 109 => false,
+    PrintUsing = 110 => true,
+    PlayMusic = 111 => false,
+    Sound = 112 => false,
+    SetLocal = 113 => true,
+    BoolConstant = 114 => true,
+    ParseBoolean = 115 => false,
+    NewRecord = 116 => true,
+    GetField = 117 => true,
+    SetFieldPath = 118 => true,
+}
