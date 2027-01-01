@@ -1,0 +1,37 @@
+STOCKDESK - FEATURE SELF-TEST
+-----------------------------
+[PASS] 01 lexical block shadowing
+[PASS] 02 outer scope restored
+[PASS] 03 module import and constant
+[PASS] 04 recursive function and call frames
+[PASS] 05 class field and string
+[PASS] 06 boolean field
+[PASS] 07 property get/set and reference alias
+[PASS] 08 property setter raises event
+[PASS] 09 sub method and independent call frame
+[PASS] 10 independent object instances
+[PASS] 11 instance-owned subscriptions
+[PASS] 12 function method and double result
+[PASS] 13 sale updates stock
+[PASS] 14 event argument values
+[PASS] 15 event handlers in registration order
+[PASS] 16 struct returned by function method
+[PASS] 17 getter-only property
+[PASS] 18 type fields and module function
+[PASS] 19 value-copy semantics of Type
+[PASS] 20 exception across method call
+[PASS] 21 finally and stock after rejected sale
+[PASS] 22 nested try and exception propagation
+[PASS] 23 finally on normal exit
+[PASS] 24 return executes finally
+[PASS] 25 remove handlers
+[PASS] 26 event unsubscribe through alias
+[PASS] 27 for loop
+[PASS] 28 while loop
+[PASS] 29 original BASIC numeric array
+[PASS] 30 null receiver rejection
+[PASS] 31 exception from event callback
+[PASS] 32 remaining callbacks cancelled
+[PASS] 33 object state survives unwinding
+-----------------------------
+ALL CHECKS PASSED: 33
