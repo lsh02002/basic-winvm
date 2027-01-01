@@ -1,5 +1,5 @@
 // Statement dispatch and source statement metadata.
-use super::{Compiler, Op, Token, BasicType, StatementSpan};
+use super::{ Compiler, Op, Token, BasicType, StatementSpan };
 
 impl Compiler {
     pub(super) fn statement_list(&mut self) -> Result<(), String> {
@@ -275,6 +275,15 @@ impl Compiler {
             }
             Const if self.modern.is_some() => {
                 self.modern_const()?;
+            }
+            AddHandler if self.modern.is_some() => {
+                self.modern_event_handler(true)?;
+            }
+            RemoveHandler if self.modern.is_some() => {
+                self.modern_event_handler(false)?;
+            }
+            RaiseEvent if self.modern.is_some() => {
+                self.modern_raise_event()?;
             }
             other => {
                 return Err(format!("expected statement, got {other:?}"));

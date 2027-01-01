@@ -291,6 +291,7 @@ impl Vm {
             Beep | SetTime | PlayMusic | Sound => self.execute_system(opcode, out),
             NewRecord | GetField | SetFieldPath | NewObject | NullObject =>
                 self.execute_record(opcode),
+            AddHandler | RemoveHandler | RaiseEvent => self.execute_event(opcode),
         }
     }
 }

@@ -11,7 +11,14 @@ mod types;
 mod tests;
 
 pub use self::opcode::Op;
-pub use self::metadata::{ RecordField, RecordType, StatementSpan, UserFunction };
+pub use self::metadata::{
+    RecordField,
+    RecordType,
+    StatementSpan,
+    UserFunction,
+    EventDefinition,
+    EventBinding,
+};
 
 #[derive(Debug, Default, Clone)]
 pub struct Chunk {
@@ -37,4 +44,7 @@ pub struct Chunk {
     pub field_paths: Vec<Vec<u32>>,
     pub class_ids: Vec<u32>,
     pub method_slots: Vec<usize>,
+
+    pub events: Vec<EventDefinition>,
+    pub event_bindings: Vec<EventBinding>,
 }

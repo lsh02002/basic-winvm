@@ -1,4 +1,4 @@
-use super::{ Compiler, Token, Op };
+use super::{ Compiler, Token, Op, BasicType };
 use crate::compiler::modern::PendingClass;
 
 impl Compiler {
@@ -72,6 +72,12 @@ impl Compiler {
                 Ok(())
             }
 
+            Token::Event => {
+                self.finish_class_layout()?;
+                self.advance();
+                self.modern_event_declaration()
+            }
+
             _ => {
                 if self.modern.as_ref().unwrap().record.is_none() {
                     return Err("CLASS fields must be declared before methods".into());
@@ -96,5 +102,39 @@ impl Compiler {
         self.modern.as_mut().unwrap().class.as_mut().unwrap().type_id = Some(id);
 
         Ok(())
+    }
+
+    pub(super) fn modern_method_call(&mut self, name: &str, statement: bool) -> Result<(), String> {
+        let binding = self.checked_binding(name)?;
+
+        let BasicType::Object(id) = binding.kind else {
+            return Err("Method call requires an object".into());
+        };
+
+        if binding.array {
+            return Err("Object arrays are not supported".into());
+        }
+
+        self.expect(Token::Dot)?;
+
+        let method = self.record_identifier()?;
+        let class = self.chunk.records.get(id as usize).ok_or("Invalid class")?;
+        let symbol = format!("{}.{}", class.name, method);
+        let signature = self.modern
+            .as_ref()
+            .unwrap()
+            .procedures.get(&symbol)
+            .ok_or_else(|| format!("Unknown method {symbol}"))?;
+
+        if !self.chunk.method_slots.contains(&signature.slot) {
+            return Err(format!("{symbol} is not an instance method"));
+        }
+
+        let slot = self.modern_scalar_slot(name)?;
+
+        // 객체 참조를 첫 번째 매개변수(Me)로 전달
+        self.emit_arg(Op::GetGlobal, slot);
+
+        self.modern_call_symbol(&symbol, statement, 1)
     }
 }

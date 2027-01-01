@@ -12,6 +12,7 @@ mod record;
 mod namespace;
 mod class;
 mod property;
+mod event;
 
 // 컴파일러 내부에서 지역 변수 슬롯을 구분하는 플래그
 pub(super) const LOCAL_SLOT: u32 = 0x8000_0000;
@@ -306,6 +307,7 @@ pub fn compile(source: &str) -> Result<Chunk, String> {
     }
 
     c.validate_class_properties()?;
+    c.validate_event_bindings()?;
 
     c.emit(Op::Halt);
 

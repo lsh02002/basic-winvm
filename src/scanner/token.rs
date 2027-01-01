@@ -121,4 +121,9 @@ pub enum Token {
     New,
     Property,
     Set,
+    Event,
+    AddHandler,
+    RemoveHandler,
+    RaiseEvent,
+    AddressOf,
 }

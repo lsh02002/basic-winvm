@@ -2,12 +2,11 @@ use std::io::{ self, BufRead, Write };
 use crate::chunk::{ Chunk, Op };
 use std::time::Duration;
 use crossterm::{
-    event::{ self, Event, KeyCode, KeyEventKind, KeyModifiers },
+    event::{ self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers },
     terminal::{ enable_raw_mode, disable_raw_mode },
 };
 use std::collections::VecDeque;
 use std::io::IsTerminal;
-use crossterm::event::KeyEvent;
 use crate::value::{ Value, BasicType };
 use crate::graphics::{ Graphics, PAGE_COUNT, PutMode, sprite_layout, TEXT_COLS, TEXT_ROWS };
 use crate::fileio::{ FileTable, file_number };
@@ -28,6 +27,7 @@ mod file;
 mod memory;
 mod system;
 mod record;
+mod basic_event;
 
 const MEMORY_SIZE: usize = 1024 * 1024;
 const DEFAULT_SEGMENT: u16 = 0x1000;
@@ -83,11 +83,19 @@ struct FnFrame {
     result_type: BasicType,
     modern: bool,
     returns_value: bool,
+    event_dispatch: Option<EventDispatch>,
 }
 
 struct ObjectInstance {
     type_id: u32,
     fields: Vec<Value>,
+    event_handlers: std::collections::HashMap<u32, Vec<usize>>,
+}
+
+struct EventDispatch {
+    handlers: VecDeque<usize>,
+    args: Vec<Value>,
+    call_site: usize,
 }
 
 pub struct Vm {

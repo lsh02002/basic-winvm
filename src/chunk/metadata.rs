@@ -31,3 +31,17 @@ pub struct RecordType {
     pub cells: usize,
     pub depth: usize,
 }
+
+#[derive(Debug, Clone)]
+pub struct EventDefinition {
+    pub class_id: u32,
+    pub name: String,
+    pub params: Vec<BasicType>,
+}
+
+#[derive(Debug, Clone)]
+pub struct EventBinding {
+    pub event_id: u32,
+    pub handler_slot: usize,
+    pub line: u32,
+}

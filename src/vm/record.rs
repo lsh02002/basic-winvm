@@ -79,6 +79,7 @@ impl Vm {
         self.objects.push(ObjectInstance {
             type_id,
             fields,
+            event_handlers: Default::default(),
         });
 
         self.object_cells = cells;

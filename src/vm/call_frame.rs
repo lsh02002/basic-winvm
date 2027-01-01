@@ -112,6 +112,7 @@ impl Vm {
             result_type: function.result_type,
             modern: function.modern,
             returns_value: function.returns_value,
+            event_dispatch: None,
         });
 
         self.jump(entry)
@@ -134,6 +135,12 @@ impl Vm {
             self.stack.push(result);
         }
 
-        self.jump(frame.return_ip)
+        self.jump(frame.return_ip)?;
+
+        if let Some(dispatch) = frame.event_dispatch {
+            self.continue_event(dispatch)?;
+        }
+
+        Ok(())
     }
 }

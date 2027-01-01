@@ -8,7 +8,7 @@ fn accessor_name(name: &str, getter: bool) -> String {
     format!("{}{name}", if getter { GET_PREFIX } else { SET_PREFIX })
 }
 
-fn accessor_symbol(class: &str, name: &str, getter: bool) -> String {
+pub(super) fn accessor_symbol(class: &str, name: &str, getter: bool) -> String {
     format!("{class}.{}", accessor_name(name, getter))
 }
 

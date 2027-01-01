@@ -168,11 +168,53 @@ impl Compiler {
         statement: bool
     ) -> Result<(), String> {
         let symbol = self.modern_symbol(name);
+
+        self.modern_call_symbol(&symbol, statement, 0)
+    }
+
+    pub(in crate::compiler) fn modern_call_statement(&mut self) -> Result<(), String> {
+        let Token::Ident(name) = self.advance() else {
+            return Err("expected SUB name after CALL".into());
+        };
+
+        let name = self.modern_qualified_name(name)?;
+
+        if self.peek() == &Token::Dot {
+            self.modern_method_call(&name, true)
+        } else {
+            self.modern_call(&name, true)
+        }
+    }
+
+    pub(in crate::compiler) fn modern_return(&mut self) -> Result<(), String> {
+        let returns_value = self.modern
+            .as_ref()
+            .unwrap()
+            .active.as_ref()
+            .ok_or("RETURN outside procedure")?.returns_value;
+
+        if returns_value {
+            self.expression(1)?;
+        } else if !self.at_statement_end() {
+            return Err("SUB cannot return a value".into());
+        }
+
+        self.emit(Op::ReturnFn);
+
+        Ok(())
+    }
+
+    pub(super) fn modern_call_symbol(
+        &mut self,
+        symbol: &str,
+        statement: bool,
+        mut argc: u32
+    ) -> Result<(), String> {
         let signature = *self.modern
             .as_ref()
             .unwrap()
-            .procedures.get(&symbol)
-            .ok_or_else(|| format!("undefined procedure {name}"))?;
+            .procedures.get(symbol)
+            .ok_or_else(|| { format!("undefined procedure {symbol}") })?;
 
         if signature.returns_value == statement {
             return Err(
@@ -187,8 +229,6 @@ impl Compiler {
         }
 
         self.expect(Token::LParen)?;
-
-        let mut argc = 0u32;
 
         if self.peek() != &Token::RParen {
             loop {
@@ -209,38 +249,8 @@ impl Compiler {
         }
 
         self.expect(Token::RParen)?;
-
         self.modern.as_mut().unwrap().calls.push((signature.slot, argc, self.line));
-
         self.emit_arg(Op::CallUser, ((signature.slot as u32) << 8) | argc);
-
-        Ok(())
-    }
-
-    pub(in crate::compiler) fn modern_call_statement(&mut self) -> Result<(), String> {
-        let Token::Ident(name) = self.advance() else {
-            return Err("expected SUB name after CALL".into());
-        };
-
-        let name = self.modern_qualified_name(name)?;
-
-        self.modern_call(&name, true)
-    }
-
-    pub(in crate::compiler) fn modern_return(&mut self) -> Result<(), String> {
-        let returns_value = self.modern
-            .as_ref()
-            .unwrap()
-            .active.as_ref()
-            .ok_or("RETURN outside procedure")?.returns_value;
-
-        if returns_value {
-            self.expression(1)?;
-        } else if !self.at_statement_end() {
-            return Err("SUB cannot return a value".into());
-        }
-
-        self.emit(Op::ReturnFn);
 
         Ok(())
     }

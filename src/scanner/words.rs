@@ -16,7 +16,9 @@ fn keyword_or_ident(word: String) -> Option<Token> {
     use Token::*;
 
     let token = match word.as_str() {
-        "REM" => return None,
+        "REM" => {
+            return None;
+        }
         "LET" => Let,
         "PRINT" => Print,
         "IF" => If,
@@ -115,6 +117,11 @@ fn keyword_or_ident(word: String) -> Option<Token> {
         "NEW" => New,
         "PROPERTY" => Property,
         "SET" => Set,
+        "EVENT" => Event,
+        "ADDHANDLER" => AddHandler,
+        "REMOVEHANDLER" => RemoveHandler,
+        "RAISEEVENT" => RaiseEvent,
+        "ADDRESSOF" => AddressOf,
         _ => Ident(word),
     };
 
