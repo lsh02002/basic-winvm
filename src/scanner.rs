@@ -112,6 +112,9 @@ pub enum Token {
     Const,
     True,
     False,
+    Type,
+    Struct,
+    Dot,
 }
 
 pub fn scan(source: &str) -> Result<Vec<Token>, String> {
@@ -194,6 +197,7 @@ pub fn scan(source: &str) -> Result<Vec<Token>, String> {
                 // 16비트 부호 있는 정수로 변환
                 Number(value as i16 as f64)
             }
+            b'.' if !s.get(i).is_some_and(|b| b.is_ascii_digit()) => Dot,
             b'0'..=b'9' | b'.' => {
                 // 정수 부분
                 while i < s.len() && s[i].is_ascii_digit() {
@@ -345,6 +349,8 @@ pub fn scan(source: &str) -> Result<Vec<Token>, String> {
                     "CONST" => Const,
                     "TRUE" => True,
                     "FALSE" => False,
+                    "TYPE" => Type,
+                    "STRUCT" => Struct,
                     _ => Ident(word),
                 }
             }
@@ -387,6 +393,8 @@ pub fn scan_legacy(source: &str) -> Result<Vec<Token>, String> {
             Token::Const => "CONST",
             Token::True => "TRUE",
             Token::False => "FALSE",
+            Token::Type => "TYPE",
+            Token::Struct => "STRUCT",
             _ => {
                 continue;
             }

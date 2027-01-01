@@ -229,6 +229,10 @@ impl Compiler {
     }
 
     fn assignment(&mut self, name: String) -> Result<(), String> {
+        if self.modern.is_some() && self.peek() == &Token::Dot {
+            return self.modern_assign_member(name);
+        }
+
         if name == "TIME$" {
             self.expect(Token::Eq)?;
             self.expression(1)?;
@@ -254,11 +258,11 @@ impl Compiler {
             }
         };
 
-        let name = self.typed_name(&name);
         let kind = self.variable_type(&name);
+        let name = self.typed_name(&name);
 
         // ★ 기존 name.ends_with('$') 검사 교체
-        if matches!(kind, BasicType::Text | BasicType::Boolean) {
+        if matches!(kind, BasicType::Text | BasicType::Boolean | BasicType::Record(_)) {
             return Err("FOR requires a numeric variable".into());
         }
 
@@ -2156,7 +2160,18 @@ impl Compiler {
                 Goto | Gosub | On | Resume => {
                     return Err("Use structured control flow or CALL".into());
                 }
-                If | Else | For | Next | While | Wend | Block | Sub | Function | End => {
+                | If
+                | Else
+                | For
+                | Next
+                | While
+                | Wend
+                | Block
+                | Sub
+                | Function
+                | End
+                | Type
+                | Struct => {
                     return Err("Structural statements must start on their own line".into());
                 }
                 Def if self.peek() != &Seg => {
@@ -2414,7 +2429,9 @@ impl Compiler {
                 self.emit_arg(Op::Constant, index);
             }
             Ident(name) => {
-                if self.modern.is_some() && self.modern_has_procedure(&name) {
+                if self.modern.is_some() && self.peek() == &Token::Dot {
+                    self.modern_read_member(&name)?;
+                } else if self.modern.is_some() && self.modern_has_procedure(&name) {
                     self.modern_call(&name, false)?;
                 } else if name.starts_with("FN") && self.modern.is_none() {
                     self.user_function_call(&name)?;

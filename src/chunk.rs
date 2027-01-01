@@ -119,13 +119,16 @@ pub enum Op {
     SetLocal,
     BoolConstant,
     ParseBoolean,
+    NewRecord,
+    GetField,
+    SetFieldPath,
 }
 
 impl Op {
     pub fn decode(byte: u8) -> Result<Self, String> {
         use Op::*;
 
-        const OPS: [Op; 116] = [
+        const OPS: [Op; 119] = [
             Constant,
             GetGlobal,
             SetGlobal,
@@ -242,6 +245,9 @@ impl Op {
             SetLocal,
             BoolConstant,
             ParseBoolean,
+            NewRecord,
+            GetField,
+            SetFieldPath,
         ];
 
         OPS.get(byte as usize)
@@ -297,7 +303,10 @@ impl Op {
                 Self::DefSeg |
                 Self::PrintUsing |
                 Self::SetLocal |
-                Self::BoolConstant
+                Self::BoolConstant |
+                Self::NewRecord |
+                Self::GetField |
+                Self::SetFieldPath
         )
     }
 }
@@ -319,6 +328,21 @@ pub struct UserFunction {
     pub returns_value: bool,
 }
 
+#[derive(Debug, Clone)]
+pub struct RecordField {
+    pub name: String,
+    pub kind: BasicType,
+}
+
+#[derive(Debug, Clone)]
+pub struct RecordType {
+    pub name: String,
+    pub fields: Vec<RecordField>,
+
+    pub cells: usize,
+    pub depth: usize,
+}
+
 #[derive(Debug, Default, Clone)]
 pub struct Chunk {
     pub code: Vec<u8>,
@@ -337,6 +361,10 @@ pub struct Chunk {
     pub functions: Vec<UserFunction>,
     pub line_addresses: std::collections::HashMap<u32, u32>,
     pub modern: bool,
+
+    pub global_types: Vec<BasicType>,
+    pub records: Vec<RecordType>,
+    pub field_paths: Vec<Vec<u32>>,
 }
 
 impl Chunk {
@@ -420,5 +448,33 @@ impl Chunk {
             out.push('\n');
         }
         Ok(out)
+    }
+
+    pub fn global_type(&self, index: usize) -> Option<BasicType> {
+        if self.modern {
+            self.global_types.get(index).copied()
+        } else {
+            self.globals.get(index).map(|name| BasicType::stored(name))
+        }
+    }
+
+    pub fn default_value(&self, kind: BasicType) -> Result<Value, String> {
+        match kind {
+            BasicType::Record(type_id) => {
+                let record = self.records.get(type_id as usize).ok_or("Invalid record type")?;
+
+                let fields = record.fields
+                    .iter()
+                    .map(|field| { self.default_value(field.kind) })
+                    .collect::<Result<Vec<_>, _>>()?;
+
+                Ok(Value::Record {
+                    type_id,
+                    fields,
+                })
+            }
+
+            _ => Ok(kind.default_value()),
+        }
     }
 }

@@ -2,6 +2,7 @@ use super::{ Compiler, Op, Token, Chunk, BasicType, UserFunction, StatementSpan 
 
 use crate::scanner::scan;
 use std::collections::HashMap;
+use crate::chunk::{ RecordType, RecordField };
 
 // 컴파일러 내부에서 지역 변수 슬롯을 구분하는 플래그
 pub(super) const LOCAL_SLOT: u32 = 0x8000_0000;
@@ -40,6 +41,12 @@ struct Procedure {
     result_type: BasicType,
 }
 
+struct PendingRecord {
+    name: String,
+    is_struct: bool,
+    fields: Vec<RecordField>,
+}
+
 pub(super) struct Modern {
     scopes: Vec<HashMap<String, Binding>>,
     blocks: Vec<ScopeBlock>,
@@ -49,6 +56,8 @@ pub(super) struct Modern {
     calls: Vec<(usize, u32, u32)>,
 
     active: Option<Procedure>,
+
+    record: Option<PendingRecord>,
 }
 
 impl Modern {
@@ -60,6 +69,7 @@ impl Modern {
             procedures: HashMap::new(),
             calls: Vec::new(),
             active: None,
+            record: None,
         }
     }
 }
@@ -158,6 +168,10 @@ pub fn compile(source: &str) -> Result<Chunk, String> {
 
     let m = c.modern.as_ref().unwrap();
 
+    if m.record.is_some() {
+        return Err("Unclosed TYPE or STRUCT declaration".into());
+    }
+
     if !m.blocks.is_empty() {
         return Err("Unclosed block".into());
     }
@@ -236,6 +250,8 @@ impl Compiler {
 
             self.chunk.globals.push(format!("@{slot}:{}{}", key(name), kind.suffix()));
 
+            self.chunk.global_types.push(kind);
+
             Ok(slot)
         }
     }
@@ -294,22 +310,22 @@ impl Compiler {
 
         self.advance();
 
-        let kind = match self.advance() {
-            Token::Ident(t) =>
-                match t.as_str() {
-                    "INTEGER" => BasicType::Integer,
-                    "SINGLE" => BasicType::Single,
-                    "DOUBLE" => BasicType::Double,
-                    "STRING" => BasicType::Text,
-                    "BOOLEAN" => BasicType::Boolean,
+        let t = self.record_identifier()?;
 
-                    _ => {
-                        return Err(format!("Unknown type {t}"));
-                    }
-                }
+        let kind = match t.as_str() {
+            "INTEGER" => BasicType::Integer,
+            "SINGLE" => BasicType::Single,
+            "DOUBLE" => BasicType::Double,
+            "STRING" => BasicType::Text,
+            "BOOLEAN" => BasicType::Boolean,
+            // 사용자 정의 자료형 검색
+            _ => {
+                let id = self.chunk.records
+                    .iter()
+                    .position(|record| record.name == t)
+                    .ok_or_else(|| { format!("Unknown type {t}; declare TYPE first") })?;
 
-            other => {
-                return Err(format!("Expected type after AS, got {other:?}"));
+                BasicType::Record(u32::try_from(id).map_err(|_| "Too many record types")?)
             }
         };
 
@@ -321,7 +337,9 @@ impl Compiler {
     }
 
     fn emit_default(&mut self, kind: BasicType) -> Result<(), String> {
-        if kind == BasicType::Boolean {
+        if let BasicType::Record(type_id) = kind {
+            self.emit_arg(Op::NewRecord, type_id);
+        } else if kind == BasicType::Boolean {
             self.emit_arg(Op::BoolConstant, 0);
         } else if kind == BasicType::Text {
             let index = self.chunk.string_constant(String::new())?;
@@ -329,6 +347,7 @@ impl Compiler {
             self.emit_arg(Op::StringConstant, index);
         } else {
             let index = self.chunk.constant(0.0)?;
+
             self.emit_arg(Op::Constant, index);
         }
 
@@ -364,6 +383,10 @@ impl Compiler {
                 self.array_args()?;
 
                 let kind = self.parse_type(&name)?;
+
+                if matches!(kind, BasicType::Record(_)) {
+                    return Err("Arrays of records are not supported yet".into());
+                }
 
                 let slot = u32::try_from(self.chunk.arrays.len()).map_err(|_| "Too many arrays")?;
 
@@ -436,16 +459,22 @@ impl Compiler {
     }
 
     fn modern_line(&mut self) -> Result<(), String> {
+        if self.modern.as_ref().unwrap().record.is_some() {
+            return self.modern_record_line();
+        }
+
         let start = self.chunk.code.len();
 
         use Token::*;
 
         match self.peek().clone() {
+            Type | Struct => {
+                let is_struct = self.advance() == Struct;
+                self.begin_record(is_struct)?;
+            }
             If => {
                 self.advance();
-
                 self.expression(1)?;
-
                 self.expect(Then)?;
                 self.expect(Eof)?;
 
@@ -498,16 +527,13 @@ impl Compiler {
                         self.advance();
                         Some(name)
                     }
-
                     Eof => None,
-
                     _ => {
-                        return Err("Expected NEXT variable".into());
+                        return Err("expected NEXT or NEXT variable".into());
                     }
                 };
 
                 self.expect(Eof)?;
-
                 self.close_for(name)?;
             }
 
@@ -806,6 +832,229 @@ impl Compiler {
         }
 
         self.emit(Op::ReturnFn);
+
+        Ok(())
+    }
+
+    fn record_identifier(&mut self) -> Result<String, String> {
+        match self.advance() {
+            Token::Ident(name) => Ok(name),
+
+            // 기존 BASIC 키워드도 필드 이름으로 허용
+            Token::Name => Ok("NAME".into()),
+            Token::Width => Ok("WIDTH".into()),
+            Token::Color => Ok("COLOR".into()),
+            Token::Point => Ok("POINT".into()),
+            Token::Key => Ok("KEY".into()),
+            Token::Line => Ok("LINE".into()),
+            Token::Screen => Ok("SCREEN".into()),
+            Token::Window => Ok("WINDOW".into()),
+            Token::View => Ok("VIEW".into()),
+
+            other => Err(format!("Expected type or field name, got {other:?}")),
+        }
+    }
+
+    fn begin_record(&mut self, is_struct: bool) -> Result<(), String> {
+        let m = self.modern.as_ref().unwrap();
+
+        if m.active.is_some() || !m.blocks.is_empty() {
+            return Err("TYPE/STRUCT must be declared at module level".into());
+        }
+
+        let name = self.record_identifier()?;
+
+        self.expect(Token::Eof)?;
+
+        if
+            BasicType::from_name(&name).is_some() ||
+            matches!(name.as_str(), "INTEGER" | "SINGLE" | "DOUBLE" | "STRING" | "BOOLEAN")
+        {
+            return Err(format!("Invalid record type name {name}"));
+        }
+
+        check_name(&name)?;
+
+        if
+            self.chunk.records.iter().any(|record| record.name == name) ||
+            self.modern.as_ref().unwrap().procedures.contains_key(&name)
+        {
+            return Err(format!("Duplicate record type {name}"));
+        }
+
+        self.modern.as_mut().unwrap().record = Some(PendingRecord {
+            name,
+            is_struct,
+            fields: Vec::new(),
+        });
+
+        Ok(())
+    }
+
+    fn modern_record_line(&mut self) -> Result<(), String> {
+        if self.peek() == &Token::Eof {
+            return Ok(());
+        }
+
+        // END TYPE 또는 END STRUCT 처리
+        if self.peek() == &Token::End {
+            self.advance();
+
+            let is_struct = match self.advance() {
+                Token::Type => false,
+                Token::Struct => true,
+
+                _ => {
+                    return Err("Expected END TYPE or END STRUCT".into());
+                }
+            };
+
+            self.expect(Token::Eof)?;
+
+            let record = self.modern.as_mut().unwrap().record.take().unwrap();
+
+            if record.is_struct != is_struct {
+                return Err("Record declaration terminator mismatch".into());
+            }
+
+            if record.fields.is_empty() {
+                return Err("Record type requires at least one field".into());
+            }
+
+            let mut cells = 1usize;
+            let mut depth = 1usize;
+
+            for field in &record.fields {
+                if let BasicType::Record(id) = field.kind {
+                    let nested = self.chunk.records
+                        .get(id as usize)
+                        .ok_or("Invalid nested record")?;
+
+                    cells = cells.checked_add(nested.cells).ok_or("Record too large")?;
+
+                    depth = depth.max(nested.depth + 1);
+                } else {
+                    cells = cells.checked_add(1).ok_or("Record too large")?;
+                }
+
+                if cells > 4096 || depth > 32 {
+                    return Err("Record too large or deeply nested".into());
+                }
+            }
+
+            self.chunk.records.push(RecordType {
+                name: record.name,
+                fields: record.fields,
+                cells,
+                depth,
+            });
+
+            return Ok(());
+        }
+
+        // DIM 필드 선언도 선택적으로 허용
+        if self.peek() == &Token::Dim {
+            self.advance();
+        }
+
+        let name = self.record_identifier()?;
+
+        if BasicType::from_name(&name).is_some() || self.peek() != &Token::As {
+            return Err("Record field requires NAME AS TYPE".into());
+        }
+
+        let kind = self.parse_type(&name)?;
+
+        self.expect(Token::Eof)?;
+
+        let record = self.modern.as_mut().unwrap().record.as_mut().unwrap();
+
+        if record.fields.iter().any(|field| field.name == name) {
+            return Err(format!("Duplicate record field {name}"));
+        }
+
+        if record.fields.len() >= 4095 {
+            return Err("Too many record fields".into());
+        }
+
+        record.fields.push(RecordField {
+            name,
+            kind,
+        });
+
+        Ok(())
+    }
+
+    fn modern_member_path(&mut self, name: &str) -> Result<Vec<u32>, String> {
+        let binding = self.checked_binding(name)?;
+
+        if binding.array {
+            return Err("Record arrays are not supported yet".into());
+        }
+
+        let mut kind = binding.kind;
+        let mut path = Vec::new();
+
+        while self.peek() == &Token::Dot {
+            self.advance();
+
+            let field_name = self.record_identifier()?;
+
+            let BasicType::Record(type_id) = kind else {
+                return Err(format!("Field {field_name} requires a record"));
+            };
+
+            let record = self.chunk.records.get(type_id as usize).ok_or("Invalid record type")?;
+
+            let (index, field) = record.fields
+                .iter()
+                .enumerate()
+                .find(|(_, field)| { field.name == field_name })
+                .ok_or_else(|| { format!("Unknown field {field_name} in {}", record.name) })?;
+
+            path.push(u32::try_from(index).map_err(|_| "Too many record fields")?);
+
+            kind = field.kind;
+        }
+
+        if path.is_empty() {
+            return Err("Expected field access".into());
+        }
+
+        Ok(path)
+    }
+
+    pub(super) fn modern_read_member(&mut self, name: &str) -> Result<(), String> {
+        let path = self.modern_member_path(name)?;
+
+        let slot = self.modern_scalar_slot(name)?;
+
+        self.emit_arg(Op::GetGlobal, slot);
+
+        for index in path {
+            self.emit_arg(Op::GetField, index);
+        }
+
+        Ok(())
+    }
+
+    pub(super) fn modern_assign_member(&mut self, name: String) -> Result<(), String> {
+        let path = self.modern_member_path(&name)?;
+
+        // Const 구조체의 필드 변경 방지
+        let slot = self.writable_global(name)?;
+
+        self.expect(Token::Eq)?;
+        self.expression(1)?;
+        self.emit_arg(Op::GetGlobal, slot);
+
+        let index = u32
+            ::try_from(self.chunk.field_paths.len())
+            .map_err(|_| "Too many field paths")?;
+
+        self.chunk.field_paths.push(path);
+        self.emit_arg(Op::SetFieldPath, index);
+        self.emit_arg(Op::SetGlobal, slot);
 
         Ok(())
     }

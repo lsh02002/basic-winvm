@@ -201,7 +201,7 @@ pub fn call(id: usize, args: &[Value]) -> Result<Value, String> {
 
                 Text(s) => { s.chars().next().ok_or("Illegal function call")? }
 
-                Value::Boolean(_) => {
+                Value::Boolean(_) | Value::Record { .. } => {
                     return Err("Type mismatch".into());
                 }
             };
@@ -262,7 +262,7 @@ pub fn call(id: usize, args: &[Value]) -> Result<Value, String> {
                     Text(value)
                 }
 
-                Value::Boolean(_) => {
+                Value::Boolean(_) | Value::Record { .. } => {
                     return Err("Type mismatch".into());
                 }
             }

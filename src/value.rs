@@ -8,6 +8,8 @@ pub enum BasicType {
     Double,
     Text,
     Boolean,
+
+    Record(u32),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -15,6 +17,11 @@ pub enum Value {
     Number(f64),
     Text(String),
     Boolean(bool),
+
+    Record {
+        type_id: u32,
+        fields: Vec<Value>,
+    },
 }
 
 impl BasicType {
@@ -24,7 +31,8 @@ impl BasicType {
             Self::Single => '!',
             Self::Double => '#',
             Self::Text => '$',
-            Self::Boolean => '?',
+            Self::Boolean => '?',            
+            Self::Record(_) => '~',
         }
     }
 
@@ -49,12 +57,28 @@ impl BasicType {
         match self {
             Self::Text => Value::Text(String::new()),
             Self::Boolean => Value::Boolean(false),
+            Self::Record(type_id) => {
+                Value::Record {
+                    type_id,
+                    fields: Vec::new(),
+                }
+            }
             _ => Value::Number(0.0),
         }
     }
 
     pub fn coerce(self, value: Value) -> Result<Value, String> {
         match (self, value) {
+            (Self::Record(expected), Value::Record { type_id, fields }) if expected == type_id => {
+                Ok(Value::Record {
+                    type_id,
+                    fields,
+                })
+            }
+            (Self::Record(_), _) => {
+                Err("Type mismatch: expected record of the declared type".into())
+            }
+
             (Self::Boolean, Value::Boolean(v)) => { Ok(Value::Boolean(v)) }
             (Self::Boolean, _) => { Err("Type mismatch: expected Boolean".into()) }
 
@@ -79,7 +103,7 @@ impl BasicType {
 
                     Self::Single => { n as f32 as f64 }
                     Self::Double => n,
-                    Self::Text | Self::Boolean => unreachable!(),
+                    Self::Text | Self::Boolean | Self::Record(_) => unreachable!(),
                 };
 
                 if !result.is_finite() {
@@ -100,6 +124,7 @@ impl std::fmt::Display for Value {
             Self::Number(n) => write!(f, "{n}"),
             Self::Text(s) => write!(f, "{s}"),
             Self::Boolean(v) => { f.write_str(if *v { "True" } else { "False" }) }
+            Self::Record { type_id, .. } => { write!(f, "<record #{type_id}>") }
         }
     }
 }
