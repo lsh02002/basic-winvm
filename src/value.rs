@@ -12,6 +12,9 @@ pub enum BasicType {
     Record(u32),
 
     Object(u32),
+
+    List,
+    Dictionary,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -29,6 +32,11 @@ pub enum Value {
         type_id: u32,
         object_id: Option<usize>,
     },
+
+    Collection {
+        kind: BasicType,
+        id: Option<usize>,
+    },
 }
 
 impl BasicType {
@@ -39,7 +47,7 @@ impl BasicType {
             Self::Double => '#',
             Self::Text => '$',
             Self::Boolean => '?',
-            Self::Record(_) | Self::Object(_) => '~',
+            Self::Record(_) | Self::Object(_) | Self::List | Self::Dictionary => '~',
         }
     }
 
@@ -75,12 +83,26 @@ impl BasicType {
                     type_id,
                     object_id: None,
                 },
+            Self::List | Self::Dictionary => {
+                Value::Collection {
+                    kind: self,
+                    id: None,
+                }
+            }
             _ => Value::Number(0.0),
         }
     }
 
     pub fn coerce(self, value: Value) -> Result<Value, String> {
         match (self, value) {
+            (expected @ (Self::List | Self::Dictionary), Value::Collection { kind, id }) if
+                expected == kind
+            => {
+                Ok(Value::Collection { kind, id })
+            }
+            (Self::List | Self::Dictionary, _) => {
+                Err("Type mismatch: expected collection".into())
+            }
             (Self::Object(expected), Value::Object { type_id, object_id }) if
                 expected == type_id
             => {
@@ -126,8 +148,12 @@ impl BasicType {
 
                     Self::Single => { n as f32 as f64 }
                     Self::Double => n,
-                    Self::Text | Self::Boolean | Self::Record(_) | Self::Object(_) =>
-                        unreachable!(),
+                    | Self::Text
+                    | Self::Boolean
+                    | Self::Record(_)
+                    | Self::Object(_)
+                    | Self::List
+                    | Self::Dictionary => unreachable!(),
                 };
 
                 if !result.is_finite() {
@@ -140,6 +166,10 @@ impl BasicType {
             _ => Err("Type mismatch".into()),
         }
     }
+
+    pub fn is_collection(self) -> bool {
+        matches!(self, Self::List | Self::Dictionary)
+    }
 }
 
 impl std::fmt::Display for Value {
@@ -151,6 +181,8 @@ impl std::fmt::Display for Value {
             Self::Record { type_id, .. } => { write!(f, "<record #{type_id}>") }
             Self::Object { object_id: Some(id), .. } => { write!(f, "<object #{id}>") }
             Self::Object { object_id: None, .. } => { f.write_str("Nothing") }
+            Self::Collection { kind, id: Some(id) } => { write!(f, "<{kind:?} #{id}>") }
+            Self::Collection { id: None, .. } => { f.write_str("Nothing") }
         }
     }
 }

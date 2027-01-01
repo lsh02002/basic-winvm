@@ -15,6 +15,8 @@ impl Compiler {
             Token::Screen => Ok("SCREEN".into()),
             Token::Window => Ok("WINDOW".into()),
             Token::View => Ok("VIEW".into()),
+            Token::List => Ok("LIST".into()),
+            Token::Dictionary => Ok("DICTIONARY".into()),
 
             other => Err(format!("Expected type or field name, got {other:?}")),
         }
@@ -198,6 +200,10 @@ impl Compiler {
     }
 
     pub(in crate::compiler) fn modern_read_member(&mut self, name: &str) -> Result<(), String> {
+        if self.checked_binding(name)?.kind.is_collection() {
+            return self.modern_method_call(name, false);
+        }
+
         if self.modern_try_property_get(name)? {
             return Ok(());
         }

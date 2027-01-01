@@ -29,6 +29,7 @@ pub fn scan_legacy(source: &str) -> Result<Vec<Token>, String> {
             Token::Catch => "CATCH",
             Token::Finally => "FINALLY",
             Token::Throw => "THROW",
+            Token::Dictionary => "DICTIONARY",
             _ => {
                 continue;
             }

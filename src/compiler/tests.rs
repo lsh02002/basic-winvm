@@ -135,3 +135,94 @@ End Try
 
     assert_eq!(execute(&chunk), "Test error\nCleanup\n");
 }
+
+#[test]
+fn modern_list_operations() {
+    let chunk = compile(r#"
+Dim items As List = New List()
+
+Call items.Add("Apple")
+Call items.Add("Banana")
+
+Print items.Count()
+Print items.Get(0)
+Print items.Contains("Banana")
+
+Call items.Remove(0)
+
+Print items.Count()
+"#).unwrap();
+
+    assert_eq!(
+        execute(&chunk),
+        "2\nApple\nTrue\n1\n"
+    );
+}
+
+#[test]
+fn modern_dictionary_operations() {
+    let chunk = compile(r#"
+Dim products As Dictionary = New Dictionary()
+
+Call products.Add("Apple", 1000)
+Call products.Set("Banana", 2000)
+
+Print products.Count()
+Print products.Get("Apple")
+Print products.ContainsKey("Banana")
+
+Call products.Remove("Apple")
+
+Print products.Count()
+"#).unwrap();
+
+    assert_eq!(
+        execute(&chunk),
+        "2\n1000\nTrue\n1\n"
+    );
+}
+
+#[test]
+fn modern_collection_reference() {
+    let chunk = compile(r#"
+Dim items As List = New List()
+Dim other As List = items
+
+Call other.Add(100)
+
+Print items.Count()
+Print items.Get(0)
+"#).unwrap();
+
+    assert_eq!(
+        execute(&chunk),
+        "1\n100\n"
+    );
+}
+
+#[test]
+fn modern_collection_exception() {
+    let chunk = compile(r#"
+Dim items As List = New List()
+
+Try
+    Print items.Get(100)
+Catch message As String
+    Print message
+Finally
+    Print "Finished"
+End Try
+"#).unwrap();
+
+    assert_eq!(
+        execute(&chunk),
+        "List index out of range\nFinished\n"
+    );
+}
+
+#[test]
+fn legacy_list_compatibility() {
+    assert!(
+        compile_legacy("10 LIST\n20 END\n").is_ok()
+    );
+}

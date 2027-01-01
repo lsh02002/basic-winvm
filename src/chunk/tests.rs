@@ -134,6 +134,18 @@ fn existing_opcode_ids_and_operands_are_stable() {
         (Op::EndFinally, false),
         (Op::Throw, false),
         (Op::GetException, false),
+        (Op::NewCollection, true),
+        (Op::NullCollection, true),
+        (Op::ListAdd, false),
+        (Op::DictionaryAdd, false),
+        (Op::CollectionGet, false),
+        (Op::CollectionSet, false),
+        (Op::CollectionRemove, false),
+        (Op::CollectionCount, false),
+        (Op::CollectionClear, false),
+        (Op::ListContains, false),
+        (Op::DictionaryContainsKey, false),
+        (Op::ListInsert, false),
     ];
 
     for (id, &(op, has_operand)) in expected.iter().enumerate() {
@@ -145,7 +157,7 @@ fn existing_opcode_ids_and_operands_are_stable() {
 
 #[test]
 fn unknown_opcodes_are_rejected() {
-    for byte in 129u8..=255 {
+    for byte in 141u8..=255 {
         assert_eq!(Op::decode(byte), Err(format!("unknown opcode {byte}")));
     }
 }

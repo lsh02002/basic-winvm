@@ -125,7 +125,8 @@ fn keyword_or_ident(word: String) -> Option<Token> {
         "TRY" => Try,
         "CATCH" => Catch,
         "FINALLY" => Finally,
-        "THROW" => Throw,
+        "THROW" => Throw,        
+        "DICTIONARY" => Dictionary,
         _ => Ident(word),
     };
 

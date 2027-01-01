@@ -173,6 +173,11 @@ impl Compiler {
                 };
 
                 let kind = self.variable_type(&name);
+
+                if kind.is_collection() {
+                    return Err("INPUT requires a scalar variable".into());
+                }
+
                 let is_boolean = kind == BasicType::Boolean;
                 let is_string = kind == BasicType::Text || is_boolean;
 

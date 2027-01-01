@@ -129,5 +129,6 @@ pub enum Token {
     Try,
     Catch,
     Finally,
-    Throw,
+    Throw,    
+    Dictionary,
 }

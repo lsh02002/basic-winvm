@@ -332,6 +332,18 @@ impl Vm {
             EnterTry | LeaveTry | EndFinally | Throw | GetException => {
                 self.execute_exception(opcode)
             }
+            | NewCollection
+            | NullCollection
+            | ListAdd
+            | DictionaryAdd
+            | CollectionGet
+            | CollectionSet
+            | CollectionRemove
+            | CollectionCount
+            | CollectionClear
+            | ListContains
+            | DictionaryContainsKey
+            | ListInsert => self.execute_collection(opcode),
         }
     }
 }

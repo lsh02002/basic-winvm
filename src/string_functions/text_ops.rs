@@ -81,7 +81,10 @@ pub(super) fn call(name: &str, args: &[Value]) -> Result<Value, String> {
                 Number(_) => { char::from(length(&args[1])? as u8) }
                 Text(s) => { s.chars().next().ok_or("Illegal function call")? }
 
-                Value::Boolean(_) | Value::Record { .. } | Value::Object { .. } => {
+                | Value::Boolean(_)
+                | Value::Record { .. }
+                | Value::Object { .. }
+                | Value::Collection { .. } => {
                     return Err("Type mismatch".into());
                 }
             };

@@ -17,7 +17,12 @@ impl Compiler {
         if
             matches!(
                 kind,
-                BasicType::Text | BasicType::Boolean | BasicType::Record(_) | BasicType::Object(_)
+                BasicType::Text |
+                    BasicType::Boolean |
+                    BasicType::Record(_) |
+                    BasicType::Object(_) |
+                    BasicType::List |
+                    BasicType::Dictionary
             )
         {
             return Err("FOR requires a numeric variable".into());

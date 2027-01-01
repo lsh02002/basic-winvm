@@ -5,6 +5,9 @@ impl Compiler {
     pub(in crate::compiler) fn modern_new_object(&mut self) -> Result<(), String> {
         let name = self.record_identifier()?;
         let name = self.modern_qualified_name(name)?;
+        if matches!(name.as_str(), "LIST" | "DICTIONARY") {
+            return self.modern_new_collection(&name);
+        }
         let symbol = self.modern_symbol(&name);
 
         let id = self.chunk.records
@@ -106,6 +109,10 @@ impl Compiler {
 
     pub(super) fn modern_method_call(&mut self, name: &str, statement: bool) -> Result<(), String> {
         let binding = self.checked_binding(name)?;
+
+        if binding.kind.is_collection() {
+            return self.modern_collection_call(name, binding.kind, statement);
+        }
 
         let BasicType::Object(id) = binding.kind else {
             return Err("Method call requires an object".into());

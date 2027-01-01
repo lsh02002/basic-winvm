@@ -19,6 +19,8 @@ impl Compiler {
             "DOUBLE" => BasicType::Double,
             "STRING" => BasicType::Text,
             "BOOLEAN" => BasicType::Boolean,
+            "LIST" => BasicType::List,
+            "DICTIONARY" => BasicType::Dictionary,
             // 사용자 정의 자료형 검색
             _ => {
                 let t = self.modern_symbol(&t);
@@ -46,7 +48,9 @@ impl Compiler {
     }
 
     pub(super) fn emit_default(&mut self, kind: BasicType) -> Result<(), String> {
-        if let BasicType::Object(type_id) = kind {
+        if kind.is_collection() {
+            self.emit_arg(Op::NullCollection, u32::from(kind == BasicType::Dictionary));
+        } else if let BasicType::Object(type_id) = kind {
             self.emit_arg(Op::NullObject, type_id);
         } else if let BasicType::Record(type_id) = kind {
             self.emit_arg(Op::NewRecord, type_id);
@@ -95,8 +99,13 @@ impl Compiler {
 
                 let kind = self.parse_type(&name)?;
 
-                if matches!(kind, BasicType::Record(_) | BasicType::Object(_)) {
-                    return Err("Arrays of records or objects are not supported yet".into());
+                if
+                    matches!(kind, BasicType::Record(_) | BasicType::Object(_)) ||
+                    kind.is_collection()
+                {
+                    return Err(
+                        "Arrays of records, objects or collections are not supported yet".into()
+                    );
                 }
 
                 let slot = u32::try_from(self.chunk.arrays.len()).map_err(|_| "Too many arrays")?;

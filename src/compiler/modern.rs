@@ -14,6 +14,7 @@ mod class;
 mod property;
 mod event;
 mod exception;
+mod collection;
 
 // 컴파일러 내부에서 지역 변수 슬롯을 구분하는 플래그
 pub(super) const LOCAL_SLOT: u32 = 0x8000_0000;
@@ -135,6 +136,7 @@ fn key(name: &str) -> String {
 
 fn check_name(name: &str) -> Result<(), String> {
     if
+        matches!(name, "LIST" | "DICTIONARY") ||
         name.starts_with("FN") ||
         crate::builtins::lookup(name).is_some() ||
         crate::string_functions::lookup(name).is_some() ||

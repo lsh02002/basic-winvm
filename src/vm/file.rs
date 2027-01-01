@@ -62,10 +62,8 @@ impl Vm {
                                         "WRITE requires a scalar value, not a record".into()
                                     );
                                 }
-                                Value::Object { .. } => {
-                                    return Err(
-                                        "WRITE requires a scalar value, not an object".into()
-                                    );
+                                Value::Object { .. } | Value::Collection { .. } => {
+                                    return Err("WRITE requires a scalar value".into());
                                 }
                             }
                         } else {
