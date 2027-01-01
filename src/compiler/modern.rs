@@ -1,7 +1,7 @@
 use super::{ Compiler, Op, Token, Chunk, BasicType, UserFunction, StatementSpan };
 
 use crate::scanner::scan;
-use std::collections::HashMap;
+use std::collections::{ HashMap, HashSet };
 use crate::chunk::{ RecordType, RecordField };
 
 // 컴파일러 내부에서 지역 변수 슬롯을 구분하는 플래그
@@ -49,6 +49,11 @@ struct PendingRecord {
 
 pub(super) struct Modern {
     scopes: Vec<HashMap<String, Binding>>,
+
+    modules: HashSet<String>,
+    module_globals: HashMap<String, HashMap<String, Binding>>,
+    current_module: Option<String>,
+
     blocks: Vec<ScopeBlock>,
 
     procedures: HashMap<String, Signature>,
@@ -65,12 +70,28 @@ impl Modern {
         Self {
             // 최초 스코프는 모듈 스코프
             scopes: vec![HashMap::new()],
+
+            modules: HashSet::new(),
+            module_globals: HashMap::new(),
+            current_module: None,
+
             blocks: Vec::new(),
             procedures: HashMap::new(),
             calls: Vec::new(),
             active: None,
             record: None,
         }
+    }
+}
+
+fn qualified(module: Option<&str>, name: &str) -> String {
+    if name.contains('.') {
+        return name.to_string();
+    }
+
+    match module {
+        Some(module) => format!("{module}.{name}"),
+        None => name.to_string(),
     }
 }
 
@@ -105,6 +126,7 @@ pub fn compile(source: &str) -> Result<Chunk, String> {
     c.chunk.modern = true;
 
     let mut lines = Vec::new();
+    let mut module: Option<String> = None;
 
     // 1차 처리: 토큰 분석과 프로시저 사전 등록
     for (index, raw) in source.lines().enumerate() {
@@ -117,6 +139,39 @@ pub fn compile(source: &str) -> Result<Chunk, String> {
         // 줄 번호 문법 금지
         if matches!(tokens.first(), Some(Token::Number(_))) {
             return Err(format!("line {line}: remove the BASIC line number"));
+        }
+
+        match tokens.as_slice() {
+            [Token::Module, Token::Ident(name), Token::Eof] => {
+                if module.is_some() || BasicType::from_name(name).is_some() {
+                    return Err(format!("line {line}: invalid or nested MODULE"));
+                }
+
+                check_name(name).map_err(|e| format!("line {line}: {e}"))?;
+
+                if !c.modern.as_mut().unwrap().modules.insert(name.clone()) {
+                    return Err(format!("line {line}: duplicate module {name}"));
+                }
+
+                module = Some(name.clone());
+            }
+            [Token::Module, ..] => {
+                return Err(format!("line {line}: expected MODULE name"));
+            }
+            [Token::End, Token::Module, Token::Eof] => {
+                if module.take().is_none() {
+                    return Err(format!("line {line}: END MODULE without MODULE"));
+                }
+            }
+            [Token::Import, ..] => {
+                return Err(
+                    format!(
+                        "line {line}: use compile_file for IMPORT \
+             at the start of a file"
+                    )
+                );
+            }
+            _ => {}
         }
 
         // SUB와 FUNCTION 사전 등록
@@ -133,6 +188,7 @@ pub fn compile(source: &str) -> Result<Chunk, String> {
 
             check_name(name)?;
 
+            let name = qualified(module.as_deref(), name);
             let slot = c.chunk.function_names.len();
 
             if slot > 0x00ff_ffff {
@@ -155,6 +211,10 @@ pub fn compile(source: &str) -> Result<Chunk, String> {
         c.chunk.source_lines.push((line, raw.to_string()));
 
         lines.push((line, tokens));
+    }
+
+    if module.is_some() {
+        return Err("unclosed MODULE".into());
     }
 
     // 2차 처리: 작성된 순서대로 바이트코드 생성
@@ -203,13 +263,78 @@ pub fn compile(source: &str) -> Result<Chunk, String> {
 
 impl Compiler {
     pub(super) fn modern_binding(&self, name: &str) -> Option<Binding> {
+        let m = self.modern.as_ref()?;
         let name = key(name);
 
-        self.modern
-            .as_ref()?
-            .scopes.iter()
+        if let Some((module, member)) = name.split_once('.') {
+            if m.current_module.as_deref() == Some(module) {
+                return m.scopes.first()?.get(member).copied();
+            }
+
+            return m.module_globals.get(module)?.get(member).copied();
+        }
+
+        m.scopes
+            .iter()
             .rev()
-            .find_map(|scope| { scope.get(&name).copied() })
+            .find_map(|scope| scope.get(&name).copied())
+    }
+
+    fn modern_symbol(&self, name: &str) -> String {
+        qualified(self.modern.as_ref().unwrap().current_module.as_deref(), name)
+    }
+
+    pub(super) fn modern_qualified_name(&mut self, name: String) -> Result<String, String> {
+        let is_module = self.modern.as_ref().is_some_and(|m| m.modules.contains(&name));
+
+        if is_module && self.peek() == &Token::Dot {
+            self.advance();
+
+            let member = self.record_identifier()?;
+
+            Ok(format!("{name}.{member}"))
+        } else {
+            Ok(name)
+        }
+    }
+
+    fn begin_module(&mut self) -> Result<(), String> {
+        let Token::Ident(name) = self.advance() else {
+            return Err("expected MODULE name".into());
+        };
+
+        self.expect(Token::Eof)?;
+
+        let m = self.modern.as_mut().unwrap();
+
+        if m.current_module.is_some() || m.active.is_some() || !m.blocks.is_empty() {
+            return Err("MODULE must start outside procedures and blocks".into());
+        }
+
+        let main = std::mem::take(&mut m.scopes[0]);
+
+        m.module_globals.insert(String::new(), main);
+        m.current_module = Some(name);
+
+        Ok(())
+    }
+
+    fn end_module(&mut self) -> Result<(), String> {
+        self.expect(Token::Eof)?;
+
+        let m = self.modern.as_mut().unwrap();
+
+        if m.active.is_some() || !m.blocks.is_empty() || m.record.is_some() {
+            return Err("close procedures, blocks and records before END MODULE".into());
+        }
+
+        let name = m.current_module.take().ok_or("END MODULE without MODULE")?;
+        let scope = std::mem::take(&mut m.scopes[0]);
+
+        m.module_globals.insert(name, scope);
+        m.scopes[0] = m.module_globals.remove("").unwrap_or_default();
+
+        Ok(())
     }
 
     fn checked_binding(&self, name: &str) -> Result<Binding, String> {
@@ -286,8 +411,12 @@ impl Compiler {
 
         let m = self.modern.as_ref().unwrap();
 
-        if m.procedures.contains_key(&key(name)) {
-            return Err(format!("{name} is already a procedure"));
+        if m.modules.contains(&key(name)) {
+            return Err(format!("name {name} is already a module"));
+        }
+
+        if m.procedures.contains_key(&self.modern_symbol(&key(name))) {
+            return Err(format!("name {name} is already a procedure"));
         }
 
         if m.scopes.last().unwrap().contains_key(&key(name)) {
@@ -311,6 +440,7 @@ impl Compiler {
         self.advance();
 
         let t = self.record_identifier()?;
+        let t = self.modern_qualified_name(t)?;
 
         let kind = match t.as_str() {
             "INTEGER" => BasicType::Integer,
@@ -320,6 +450,8 @@ impl Compiler {
             "BOOLEAN" => BasicType::Boolean,
             // 사용자 정의 자료형 검색
             _ => {
+                let t = self.modern_symbol(&t);
+
                 let id = self.chunk.records
                     .iter()
                     .position(|record| record.name == t)
@@ -468,6 +600,11 @@ impl Compiler {
         use Token::*;
 
         match self.peek().clone() {
+            Module => {
+                self.advance();
+                self.begin_module()?;
+            }
+
             Type | Struct => {
                 let is_struct = self.advance() == Struct;
                 self.begin_record(is_struct)?;
@@ -594,6 +731,8 @@ impl Compiler {
                         }
                     }
 
+                    Module => self.end_module()?,
+
                     Sub => {
                         self.end_procedure(false)?;
                     }
@@ -603,6 +742,9 @@ impl Compiler {
                     }
 
                     Eof => {
+                        if self.modern.as_ref().unwrap().current_module.is_some() {
+                            return Err("bare END is not allowed inside MODULE".into());
+                        }
                         self.emit(Op::Halt);
                     }
 
@@ -643,11 +785,16 @@ impl Compiler {
             return Err("Expected procedure name".into());
         };
 
+        if self.modern.as_ref().unwrap().modules.contains(&name) {
+            return Err("procedure name is already a module".into());
+        }
+
+        let symbol = self.modern_symbol(&name);
         let signature = *self.modern
             .as_ref()
             .unwrap()
-            .procedures.get(&name)
-            .ok_or("Missing procedure declaration")?;
+            .procedures.get(&symbol)
+            .ok_or("missing procedure declaration")?;
 
         // 프로시저용 스코프 생성
         self.modern.as_mut().unwrap().scopes.push(HashMap::new());
@@ -757,15 +904,16 @@ impl Compiler {
     }
 
     pub(super) fn modern_has_procedure(&self, name: &str) -> bool {
-        self.modern.as_ref().unwrap().procedures.contains_key(name)
+        self.modern.as_ref().unwrap().procedures.contains_key(&self.modern_symbol(name))
     }
 
     pub(super) fn modern_call(&mut self, name: &str, statement: bool) -> Result<(), String> {
+        let symbol = self.modern_symbol(name);
         let signature = *self.modern
             .as_ref()
             .unwrap()
-            .procedures.get(name)
-            .ok_or_else(|| { format!("Undefined procedure {name}") })?;
+            .procedures.get(&symbol)
+            .ok_or_else(|| format!("undefined procedure {name}"))?;
 
         if signature.returns_value == statement {
             return Err(
@@ -812,8 +960,10 @@ impl Compiler {
 
     pub(super) fn modern_call_statement(&mut self) -> Result<(), String> {
         let Token::Ident(name) = self.advance() else {
-            return Err("Expected SUB name after CALL".into());
+            return Err("expected SUB name after CALL".into());
         };
+
+        let name = self.modern_qualified_name(name)?;
 
         self.modern_call(&name, true)
     }
@@ -874,6 +1024,12 @@ impl Compiler {
         }
 
         check_name(&name)?;
+
+        if self.modern.as_ref().unwrap().modules.contains(&name) {
+            return Err("record name is already a module".into());
+        }
+
+        let name = self.modern_symbol(&name);
 
         if
             self.chunk.records.iter().any(|record| record.name == name) ||

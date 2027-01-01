@@ -10,6 +10,9 @@ use crate::chunk::UserFunction;
 use modern::Modern;
 pub use modern::compile;
 
+mod modules;
+pub use modules::compile_file;
+
 pub fn compile_legacy(source: &str) -> Result<Chunk, String> {
     // Classic BASIC runs in numeric line order, not physical file order.
     let mut program = BTreeMap::new();
@@ -229,6 +232,8 @@ impl Compiler {
     }
 
     fn assignment(&mut self, name: String) -> Result<(), String> {
+        let name = self.modern_qualified_name(name)?;
+
         if self.modern.is_some() && self.peek() == &Token::Dot {
             return self.modern_assign_member(name);
         }
@@ -2171,7 +2176,9 @@ impl Compiler {
                 | Function
                 | End
                 | Type
-                | Struct => {
+                | Struct
+                | Module
+                | Import => {
                     return Err("Structural statements must start on their own line".into());
                 }
                 Def if self.peek() != &Seg => {
@@ -2429,6 +2436,8 @@ impl Compiler {
                 self.emit_arg(Op::Constant, index);
             }
             Ident(name) => {
+                let name = self.modern_qualified_name(name)?;
+
                 if self.modern.is_some() && self.peek() == &Token::Dot {
                     self.modern_read_member(&name)?;
                 } else if self.modern.is_some() && self.modern_has_procedure(&name) {

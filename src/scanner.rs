@@ -115,6 +115,8 @@ pub enum Token {
     Type,
     Struct,
     Dot,
+    Module,
+    Import,
 }
 
 pub fn scan(source: &str) -> Result<Vec<Token>, String> {
@@ -351,6 +353,8 @@ pub fn scan(source: &str) -> Result<Vec<Token>, String> {
                     "FALSE" => False,
                     "TYPE" => Type,
                     "STRUCT" => Struct,
+                    "MODULE" => Module,
+                    "IMPORT" => Import,
                     _ => Ident(word),
                 }
             }
@@ -395,6 +399,8 @@ pub fn scan_legacy(source: &str) -> Result<Vec<Token>, String> {
             Token::False => "FALSE",
             Token::Type => "TYPE",
             Token::Struct => "STRUCT",
+            Token::Module => "MODULE",
+            Token::Import => "IMPORT",
             _ => {
                 continue;
             }
