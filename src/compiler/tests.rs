@@ -1,0 +1,91 @@
+use super::{compile, compile_file, compile_legacy, Chunk};
+use crate::vm::Vm;
+use std::io::Cursor;
+
+fn execute(chunk: &Chunk) -> String {
+    chunk.disassemble().expect("disassemble bytecode");
+    let mut input = Cursor::new(Vec::<u8>::new());
+    let mut output = Vec::new();
+    Vm::new(chunk)
+        .run_with_input(&mut input, &mut output)
+        .expect("execute BASIC");
+    String::from_utf8(output)
+        .expect("UTF-8 output")
+        .replace('\r', "")
+}
+
+#[test]
+fn legacy_expression_and_line_order() {
+    let chunk = compile_legacy("20 PRINT X\n10 X = 2 + 3 * 4\n")
+        .expect("compile legacy");
+    assert_eq!(execute(&chunk), "14\n");
+}
+
+#[test]
+fn modern_lexical_scope_and_function() {
+    let chunk = compile(r#"
+Dim x As Integer = 3
+Block
+    Dim x As Integer = 7
+    Print x
+End Block
+Print Twice(x)
+
+Function Twice(n As Integer) As Integer
+    Return n * 2
+End Function
+"#).expect("compile modern");
+    assert_eq!(execute(&chunk), "7\n6\n");
+}
+
+#[test]
+fn module_and_record_access() {
+    let chunk = compile(r#"
+Module Geometry
+    Struct Point
+        X As Integer
+        Y As Integer
+    End Struct
+
+    Function Sum(p As Point) As Integer
+        Return p.X + p.Y
+    End Function
+End Module
+
+Dim p As Geometry.Point
+p.X = 10
+p.Y = 20
+Print Geometry.Sum(p)
+"#).expect("compile module");
+    assert_eq!(execute(&chunk), "30\n");
+}
+
+#[test]
+fn relative_import_and_duplicate_loading() {
+    let root = std::env::temp_dir().join(format!(
+        "basic-winvm-refactor-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&root).unwrap();
+    let library = root.join("math.bas");
+    let main = root.join("main.bas");
+    std::fs::write(&library, r#"
+Module MathUtil
+    Function Add(a As Integer, b As Integer) As Integer
+        Return a + b
+    End Function
+End Module
+"#).unwrap();
+    std::fs::write(&main, r#"
+Import "math.bas"
+Import "./math.bas"
+Print MathUtil.Add(3, 4)
+"#).unwrap();
+    let compiled = compile_file(&main);
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(execute(&compiled.expect("compile imported modules")), "7\n");
+}

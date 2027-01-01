@@ -1,0 +1,215 @@
+use super::{Compiler, Token, BasicType, Op, Binding, LOCAL_SLOT, Procedure, UserFunction, HashMap};
+
+impl Compiler {
+    pub(super) fn begin_procedure(&mut self, returns_value: bool) -> Result<(), String> {
+        let m = self.modern.as_ref().unwrap();
+
+        if m.active.is_some() || !m.blocks.is_empty() {
+            return Err("Procedures must be declared at module level".into());
+        }
+
+        let Token::Ident(name) = self.advance() else {
+            return Err("Expected procedure name".into());
+        };
+
+        if self.modern.as_ref().unwrap().modules.contains(&name) {
+            return Err("procedure name is already a module".into());
+        }
+
+        let symbol = self.modern_symbol(&name);
+        let signature = *self.modern
+            .as_ref()
+            .unwrap()
+            .procedures.get(&symbol)
+            .ok_or("missing procedure declaration")?;
+
+        // 프로시저용 스코프 생성
+        self.modern.as_mut().unwrap().scopes.push(HashMap::new());
+
+        let mut params = Vec::new();
+
+        self.expect(Token::LParen)?;
+
+        if self.peek() != &Token::RParen {
+            loop {
+                let Token::Ident(param) = self.advance() else {
+                    return Err("Expected parameter name".into());
+                };
+
+                self.check_declaration(&param)?;
+
+                if params.len() >= 255 {
+                    return Err("Too many parameters".into());
+                }
+
+                let kind = self.parse_type(&param)?;
+
+                let slot = LOCAL_SLOT | (params.len() as u32);
+
+                params.push(kind);
+
+                self.insert_binding(&param, Binding {
+                    slot,
+                    kind,
+                    array: false,
+                    read_only: false,
+                });
+
+                if self.peek() != &Token::Comma {
+                    break;
+                }
+
+                self.advance();
+            }
+        }
+
+        self.expect(Token::RParen)?;
+
+        let result_type = if returns_value { self.parse_type(&name)? } else { BasicType::Single };
+
+        self.expect(Token::Eof)?;
+
+        // 일반 실행 흐름에서 함수 본문 건너뛰기
+        let skip = self.emit_arg(Op::Jump, 0);
+
+        let definition = self.chunk.functions.len();
+
+        let entry = self.address()? as usize;
+
+        self.chunk.functions.push(UserFunction {
+            slot: signature.slot,
+            entry,
+
+            local_types: params.clone(),
+            params,
+
+            result_type,
+            modern: true,
+            returns_value,
+        });
+
+        self.modern.as_mut().unwrap().active = Some(Procedure {
+            definition,
+            skip,
+            returns_value,
+            result_type,
+        });
+
+        Ok(())
+    }
+
+    pub(super) fn end_procedure(&mut self, returns_value: bool) -> Result<(), String> {
+        self.expect(Token::Eof)?;
+
+        let m = self.modern.as_mut().unwrap();
+
+        if !m.blocks.is_empty() {
+            return Err("Close all blocks before ending procedure".into());
+        }
+
+        let active = m.active.take().ok_or("END without procedure")?;
+
+        if active.returns_value != returns_value {
+            return Err("Procedure terminator mismatch".into());
+        }
+
+        m.scopes.pop();
+
+        // 명시적 RETURN 없이 FUNCTION이 종료되면
+        // 기본값을 반환
+        if returns_value {
+            self.emit_default(active.result_type)?;
+        }
+
+        self.emit(Op::ReturnFn);
+
+        let end = self.address()?;
+
+        self.chunk.patch(active.skip, end);
+
+        Ok(())
+    }
+
+    pub(in crate::compiler) fn modern_has_procedure(&self, name: &str) -> bool {
+        self.modern.as_ref().unwrap().procedures.contains_key(&self.modern_symbol(name))
+    }
+
+    pub(in crate::compiler) fn modern_call(&mut self, name: &str, statement: bool) -> Result<(), String> {
+        let symbol = self.modern_symbol(name);
+        let signature = *self.modern
+            .as_ref()
+            .unwrap()
+            .procedures.get(&symbol)
+            .ok_or_else(|| format!("undefined procedure {name}"))?;
+
+        if signature.returns_value == statement {
+            return Err(
+                (
+                    if statement {
+                        "FUNCTION must be used in an expression"
+                    } else {
+                        "SUB must be invoked with CALL"
+                    }
+                ).into()
+            );
+        }
+
+        self.expect(Token::LParen)?;
+
+        let mut argc = 0u32;
+
+        if self.peek() != &Token::RParen {
+            loop {
+                if argc >= 255 {
+                    return Err("Too many arguments".into());
+                }
+
+                self.expression(1)?;
+
+                argc += 1;
+
+                if self.peek() != &Token::Comma {
+                    break;
+                }
+
+                self.advance();
+            }
+        }
+
+        self.expect(Token::RParen)?;
+
+        self.modern.as_mut().unwrap().calls.push((signature.slot, argc, self.line));
+
+        self.emit_arg(Op::CallUser, ((signature.slot as u32) << 8) | argc);
+
+        Ok(())
+    }
+
+    pub(in crate::compiler) fn modern_call_statement(&mut self) -> Result<(), String> {
+        let Token::Ident(name) = self.advance() else {
+            return Err("expected SUB name after CALL".into());
+        };
+
+        let name = self.modern_qualified_name(name)?;
+
+        self.modern_call(&name, true)
+    }
+
+    pub(in crate::compiler) fn modern_return(&mut self) -> Result<(), String> {
+        let returns_value = self.modern
+            .as_ref()
+            .unwrap()
+            .active.as_ref()
+            .ok_or("RETURN outside procedure")?.returns_value;
+
+        if returns_value {
+            self.expression(1)?;
+        } else if !self.at_statement_end() {
+            return Err("SUB cannot return a value".into());
+        }
+
+        self.emit(Op::ReturnFn);
+
+        Ok(())
+    }
+}
