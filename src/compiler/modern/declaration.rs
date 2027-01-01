@@ -21,6 +21,7 @@ impl Compiler {
             "BOOLEAN" => BasicType::Boolean,
             "LIST" => BasicType::List,
             "DICTIONARY" => BasicType::Dictionary,
+            "CLOSURE" => BasicType::Closure,
             // 사용자 정의 자료형 검색
             _ => {
                 let t = self.modern_symbol(&t);

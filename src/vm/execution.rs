@@ -344,6 +344,7 @@ impl Vm {
             | ListContains
             | DictionaryContainsKey
             | ListInsert => self.execute_collection(opcode),
+            MakeClosure | CallClosure | NullClosure => self.execute_closure(opcode),
         }
     }
 }

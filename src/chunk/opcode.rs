@@ -167,4 +167,7 @@ define_opcodes! {
     ListContains          = 138 => false,
     DictionaryContainsKey = 139 => false,
     ListInsert            = 140 => false,
+    MakeClosure = 141 => true,
+    CallClosure = 142 => true,
+    NullClosure = 143 => false,
 }

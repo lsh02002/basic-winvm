@@ -15,6 +15,8 @@ pub enum BasicType {
 
     List,
     Dictionary,
+
+    Closure,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -37,6 +39,14 @@ pub enum Value {
         kind: BasicType,
         id: Option<usize>,
     },
+
+    Closure(Option<std::sync::Arc<ClosureValue>>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ClosureValue {
+    pub slot: usize,
+    pub captures: Vec<Value>,
 }
 
 impl BasicType {
@@ -47,7 +57,8 @@ impl BasicType {
             Self::Double => '#',
             Self::Text => '$',
             Self::Boolean => '?',
-            Self::Record(_) | Self::Object(_) | Self::List | Self::Dictionary => '~',
+            Self::Record(_) | Self::Object(_) | Self::List | Self::Dictionary | Self::Closure =>
+                '~',
         }
     }
 
@@ -89,12 +100,15 @@ impl BasicType {
                     id: None,
                 }
             }
+            Self::Closure => Value::Closure(None),
             _ => Value::Number(0.0),
         }
     }
 
     pub fn coerce(self, value: Value) -> Result<Value, String> {
         match (self, value) {
+            (Self::Closure, Value::Closure(value)) => { Ok(Value::Closure(value)) }
+            (Self::Closure, _) => { Err("Type mismatch: expected Closure".into()) }
             (expected @ (Self::List | Self::Dictionary), Value::Collection { kind, id }) if
                 expected == kind
             => {
@@ -153,7 +167,8 @@ impl BasicType {
                     | Self::Record(_)
                     | Self::Object(_)
                     | Self::List
-                    | Self::Dictionary => unreachable!(),
+                    | Self::Dictionary
+                    | Self::Closure => unreachable!(),
                 };
 
                 if !result.is_finite() {
@@ -183,6 +198,8 @@ impl std::fmt::Display for Value {
             Self::Object { object_id: None, .. } => { f.write_str("Nothing") }
             Self::Collection { kind, id: Some(id) } => { write!(f, "<{kind:?} #{id}>") }
             Self::Collection { id: None, .. } => { f.write_str("Nothing") }
+            Self::Closure(Some(value)) => { write!(f, "<closure #{}>", value.slot) }
+            Self::Closure(None) => { f.write_str("Nothing") }
         }
     }
 }

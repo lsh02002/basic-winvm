@@ -84,7 +84,8 @@ pub(super) fn call(name: &str, args: &[Value]) -> Result<Value, String> {
                 | Value::Boolean(_)
                 | Value::Record { .. }
                 | Value::Object { .. }
-                | Value::Collection { .. } => {
+                | Value::Collection { .. }
+                | Value::Closure(_) => {
                     return Err("Type mismatch".into());
                 }
             };

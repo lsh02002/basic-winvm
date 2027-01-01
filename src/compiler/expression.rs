@@ -11,11 +11,22 @@ impl Compiler {
                 let index = self.chunk.constant(n)?;
                 self.emit_arg(Op::Constant, index);
             }
+            Ident(name) if self.modern.is_some() && name == "LAMBDA" => {
+                self.modern_lambda()?;
+            }
             Ident(name) => {
                 let name = self.modern_qualified_name(name)?;
-
                 if self.modern.is_some() && self.peek() == &Token::Dot {
                     self.modern_read_member(&name)?;
+                } else if
+                    self.modern.is_some() &&
+                    self.peek() == &Token::LParen &&
+                    self
+                        .modern_binding(&name)
+                        .is_some_and(|b| b.kind == crate::value::BasicType::Closure)
+                {
+                    // ★ Closure 호출 처리 추가
+                    self.modern_call_closure(&name)?;
                 } else if self.modern.is_some() && self.modern_has_procedure(&name) {
                     self.modern_call(&name, false)?;
                 } else if name.starts_with("FN") && self.modern.is_none() {

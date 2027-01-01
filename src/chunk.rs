@@ -49,4 +49,6 @@ pub struct Chunk {
     pub events: Vec<EventDefinition>,
     pub event_bindings: Vec<EventBinding>,
     pub try_regions: Vec<TryRegion>,
+
+    pub closure_captures: std::collections::HashMap<usize, usize>,
 }

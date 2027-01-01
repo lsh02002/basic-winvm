@@ -15,6 +15,7 @@ mod property;
 mod event;
 mod exception;
 mod collection;
+mod closure;
 
 // 컴파일러 내부에서 지역 변수 슬롯을 구분하는 플래그
 pub(super) const LOCAL_SLOT: u32 = 0x8000_0000;

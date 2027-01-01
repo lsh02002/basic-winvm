@@ -30,6 +30,7 @@ mod record;
 mod basic_event;
 mod exception;
 mod collection;
+mod closure;
 
 const MEMORY_SIZE: usize = 1024 * 1024;
 const DEFAULT_SEGMENT: u16 = 0x1000;
