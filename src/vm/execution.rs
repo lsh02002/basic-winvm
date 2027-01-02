@@ -595,6 +595,7 @@ impl Vm {
             | GuiComponentWidth
             | GuiComponentHeight
             | GuiComponentDescribe => self.execute_components(opcode),
+            StudioBuildExe | StudioInspectExe => self.execute_studio_build(opcode),
         }
     }
 }

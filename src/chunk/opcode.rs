@@ -427,4 +427,6 @@ define_opcodes! {
     GuiComponentWidth = 338 => false,
     GuiComponentHeight = 339 => false,
     GuiComponentDescribe = 340 => false,
+    StudioBuildExe = 341 => false,
+    StudioInspectExe = 342 => false,
 }

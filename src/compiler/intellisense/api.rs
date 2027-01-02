@@ -441,4 +441,10 @@ pub(super) const API: &[(&str, &str, &str)] = &[
     ("TaskHasFailed", "Task API", "TaskHasFailed(arg1)"),
     ("TaskIsDone", "Task API", "TaskIsDone(arg1)"),
     ("TaskStatus", "Task API", "TaskStatus(arg1)"),
+    (
+        "StudioBuildExe",
+        "Build API",
+        "StudioBuildExe(source, output, gui, assets, overwrite)",
+    ),
+    ("StudioInspectExe", "Build API", "StudioInspectExe(path)"),
 ];

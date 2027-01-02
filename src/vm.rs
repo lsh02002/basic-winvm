@@ -44,6 +44,7 @@ mod studio_debugger;
 mod studio_diagnostics;
 mod studio_intellisense;
 pub use debugger::run_debug_target;
+mod studio_build;
 mod studio_project;
 mod system;
 mod task;

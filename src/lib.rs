@@ -8,6 +8,7 @@ pub mod fileio;
 pub mod graphics;
 pub mod gui;
 pub mod music;
+pub mod package;
 pub mod scanner;
 pub mod string_functions;
 pub mod value;

@@ -152,6 +152,8 @@ pub(super) fn expression_spec(name: &str) -> Option<(Op, usize)> {
         "GUIEDITORLINECOUNT" => (Op::GuiEditorLineCount, 1),
         "GUIEDITORSUGGEST" => (Op::GuiEditorSuggest, 4),
         "STUDIODEBUGPOLL" => (Op::StudioDebugPoll, 1),
+        "STUDIOBUILDEXE" => (Op::StudioBuildExe, 5),
+        "STUDIOINSPECTEXE" => (Op::StudioInspectExe, 1),
         "GUIEDITORCURRENTLINE" => (Op::GuiEditorCurrentLine, 1),
         "GUICOMPONENTID" => (Op::GuiComponentId, 3),
         "GUICOMPONENTWIDTH" => (Op::GuiComponentWidth, 1),

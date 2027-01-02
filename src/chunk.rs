@@ -6,6 +6,7 @@ mod disassemble;
 mod format;
 mod metadata;
 mod opcode;
+mod program;
 mod types;
 
 #[cfg(test)]
@@ -15,6 +16,8 @@ pub use self::metadata::{
     EventBinding, EventDefinition, RecordField, RecordType, StatementSpan, TryRegion, UserFunction,
 };
 pub use self::opcode::Op;
+pub(crate) use program::MAX_PROGRAM;
+pub use program::{decode_program, encode_program};
 
 pub use self::format::{
     BytecodeVersion, BYTECODE_HEADER_LEN, BYTECODE_MAGIC, CURRENT_BYTECODE_VERSION, EXTENDED_PREFIX,
