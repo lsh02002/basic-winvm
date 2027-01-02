@@ -326,3 +326,10 @@ fn modern_form_designer_compiles() {
 
     assert!(chunk.disassemble().is_ok());
 }
+
+#[test]
+fn modern_form_designer_v2_compiles() {
+    let chunk = compile(include_str!("../../examples/modern/form_designer_v2.bas")).unwrap();
+
+    assert!(chunk.disassemble().is_ok());
+}
