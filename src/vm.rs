@@ -142,6 +142,8 @@ struct EventDispatch {
 pub struct Vm {
     chunk: Chunk,
     ip: usize,
+    instruction_start: usize,
+    instruction_starts: Result<Vec<bool>, String>,
     stack: Vec<Value>,
     globals: Vec<Value>,
     print_col: usize,
@@ -241,6 +243,8 @@ impl Vm {
         Self {
             chunk: chunk.clone(),
             ip: 0,
+            instruction_start: 0,
+            instruction_starts: chunk.instruction_starts(),
             stack: Vec::new(),
             globals: chunk
                 .globals

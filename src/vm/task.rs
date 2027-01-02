@@ -9,6 +9,7 @@ const MAX_TASKS: usize = 4096;
 #[derive(Default)]
 pub(super) struct ExecutionState {
     ip: usize,
+    instruction_start: usize,
     stack: Vec<Value>,
     fn_stack: Vec<FnFrame>,
     try_stack: Vec<TryFrame>,
@@ -50,6 +51,7 @@ impl Vm {
     fn take_execution(&mut self) -> ExecutionState {
         ExecutionState {
             ip: mem::take(&mut self.ip),
+            instruction_start: mem::take(&mut self.instruction_start),
             stack: mem::take(&mut self.stack),
             fn_stack: mem::take(&mut self.fn_stack),
             try_stack: mem::take(&mut self.try_stack),
@@ -64,6 +66,7 @@ impl Vm {
 
     fn restore_execution(&mut self, state: ExecutionState) {
         self.ip = state.ip;
+        self.instruction_start = state.instruction_start;
         self.stack = state.stack;
         self.fn_stack = state.fn_stack;
         self.try_stack = state.try_stack;
@@ -103,7 +106,7 @@ impl Vm {
 
             // 비동기 함수 Task 생성
             Op::SpawnTask => {
-                let call_site = self.ip - 1;
+                let call_site = self.instruction_start;
                 let operand = self.arg()?;
                 let slot = operand >> 8;
                 let argc = operand & 0xff;
@@ -189,7 +192,7 @@ impl Vm {
 
             // Task 완료 대기
             Op::AwaitTask => {
-                let offset = self.ip - 1;
+                let offset = self.instruction_start;
 
                 let Value::Task(id) = self.pop()? else {
                     return Err("AWAIT requires Task".into());

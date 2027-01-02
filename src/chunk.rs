@@ -3,6 +3,7 @@ use crate::value::{BasicType, Value};
 mod bytecode;
 mod constants;
 mod disassemble;
+mod format;
 mod metadata;
 mod opcode;
 mod types;
@@ -15,8 +16,16 @@ pub use self::metadata::{
 };
 pub use self::opcode::Op;
 
+pub use self::format::{
+    BytecodeVersion, BYTECODE_HEADER_LEN, BYTECODE_MAGIC, CURRENT_BYTECODE_VERSION, EXTENDED_PREFIX,
+};
+
+pub use self::bytecode::DecodedInstruction;
+
 #[derive(Debug, Default, Clone)]
 pub struct Chunk {
+    pub format_version: BytecodeVersion,
+
     pub code: Vec<u8>,
     pub constants: Vec<f64>,
     pub globals: Vec<String>,

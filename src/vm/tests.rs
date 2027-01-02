@@ -1,4 +1,4 @@
-use super::{Chunk, Op, Value, Vm, VmStatus};
+use super::{ Chunk, Op, Value, Vm, VmStatus };
 use std::io::Cursor;
 
 fn step(vm: &mut Vm) -> VmStatus {
@@ -43,11 +43,7 @@ fn comparisons_preserve_legacy_and_modern_types() {
         for _ in 0..3 {
             assert_eq!(step(&mut vm), VmStatus::Running);
         }
-        let expected = if modern {
-            Value::Boolean(true)
-        } else {
-            Value::Number(-1.0)
-        };
+        let expected = if modern { Value::Boolean(true) } else { Value::Number(-1.0) };
         assert_eq!(vm.stack, vec![expected]);
     }
 }
@@ -69,8 +65,9 @@ fn terminal_status_dispatch() {
 
 #[test]
 fn records_and_call_frames() {
-    let chunk = crate::compiler::compile(
-        r#"
+    let chunk = crate::compiler
+        ::compile(
+            r#"
 Type Pair
     X As Integer
 End Type
@@ -83,13 +80,82 @@ Function Twice(n As Integer) As Integer
     Dim x As Integer = n + 1
     Return x + x
 End Function
-"#,
-    )
-    .expect("compile sample");
+"#
+        )
+        .expect("compile sample");
     let mut input = Cursor::new(Vec::<u8>::new());
     let mut output = Vec::new();
-    Vm::new(&chunk)
-        .run_with_input(&mut input, &mut output)
-        .expect("run sample");
+    Vm::new(&chunk).run_with_input(&mut input, &mut output).expect("run sample");
     assert_eq!(String::from_utf8(output).unwrap().replace('\r', ""), "26\n");
+}
+
+#[test]
+fn mixed_extended_opcodes_execute() {
+    let mut chunk = Chunk::default();
+
+    chunk.emit(Op::Nop, 1);
+
+    chunk.emit_arg(Op::PushInt, -42i32 as u32, 2);
+
+    chunk.emit_arg(Op::PushInt, 100, 3);
+
+    chunk.emit(Op::Add, 4);
+
+    chunk.emit(Op::Halt, 5);
+
+    let mut vm = Vm::new(&chunk);
+
+    assert_eq!(step(&mut vm), VmStatus::Running);
+
+    assert_eq!((vm.instruction_start, vm.ip), (0, 3));
+
+    assert_eq!(step(&mut vm), VmStatus::Running);
+
+    assert_eq!((vm.instruction_start, vm.ip), (3, 10));
+
+    assert_eq!(step(&mut vm), VmStatus::Running);
+
+    assert_eq!((vm.instruction_start, vm.ip), (10, 17));
+
+    assert_eq!(step(&mut vm), VmStatus::Running);
+
+    assert_eq!(vm.stack, vec![Value::Number(58.0)]);
+
+    assert_eq!(step(&mut vm), VmStatus::Halted);
+}
+
+#[test]
+fn jump_to_extended_instruction_boundary() {
+    let mut chunk = Chunk::default();
+
+    let patch = chunk.emit_arg(Op::Jump, 0, 1);
+
+    chunk.emit_arg(Op::PushInt, 999, 2);
+
+    let target = chunk.code.len();
+
+    chunk.emit_arg(Op::PushInt, 42, 3);
+
+    chunk.emit(Op::Halt, 4);
+
+    chunk.patch(patch, target as u32);
+
+    let mut vm = Vm::new(&chunk);
+
+    // Extended Opcode 중간으로 점프 금지
+    assert!(vm.jump(target + 1).is_err());
+
+    // Operand 중간으로 점프 금지
+    assert!(vm.jump(target + 3).is_err());
+
+    // 정상 Jump 실행
+    assert_eq!(step(&mut vm), VmStatus::Running);
+
+    assert_eq!(vm.ip, target);
+
+    assert_eq!(step(&mut vm), VmStatus::Running);
+
+    assert_eq!(vm.stack, vec![Value::Number(42.0)]);
+
+    assert_eq!(step(&mut vm), VmStatus::Halted);
 }

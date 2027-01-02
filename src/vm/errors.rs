@@ -61,13 +61,20 @@ impl Vm {
             .filter(|s| offset >= s.start && offset < s.end)
             .max_by_key(|s| s.start);
 
+        let last_start = self
+            .instruction_starts
+            .as_ref()
+            .ok()
+            .and_then(|starts| starts.iter().rposition(|&start| start))
+            .unwrap_or(offset);
+
         let (retry, next) = match statement {
             Some(s) => (s.start, s.end),
 
-            None => (offset, self.chunk.code.len() - 1),
+            None => (offset, last_start),
         };
 
-        let next = next.min(self.chunk.code.len() - 1);
+        let next = next.min(last_start);
 
         ErrorFrame {
             line,

@@ -3,22 +3,43 @@
 macro_rules! define_opcodes {
     ($($name:ident = $id:literal => $has_operand:literal,)+) => {
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-        #[repr(u8)]
+        #[repr(u16)]
         pub enum Op {
             $($name = $id,)+
         }
 
+        // 255번은 Extended Opcode 접두사로 예약
+        const _: () = {
+            $(
+                assert!(
+                    $id != 255,
+                    "Opcode 255 is reserved"
+                );
+            )+
+        };
+
         impl Op {
-            pub fn decode(byte: u8) -> Result<Self, String> {
-                match byte {
+            pub fn decode(id: u16) -> Result<Self, String> {
+                match id {
                     $($id => Ok(Self::$name),)+
-                    _ => Err(format!("unknown opcode {}", byte)),
+
+                    _ => Err(
+                        format!("unknown opcode {}", id)
+                    ),
                 }
             }
 
             pub fn has_operand(self) -> bool {
                 match self {
                     $(Self::$name => $has_operand,)+
+                }
+            }
+
+            pub fn encoded_len(self) -> usize {
+                if (self as u16) < 255 {
+                    1
+                } else {
+                    3
                 }
             }
         }
@@ -289,4 +310,8 @@ define_opcodes! {
     TaskIsDone           = 227 => false,
     TaskHasFailed        = 228 => false,
     TaskStatus           = 229 => false,
+
+    // Extended Opcode
+    Nop     = 256 => false,
+    PushInt = 257 => true,
 }

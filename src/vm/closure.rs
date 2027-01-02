@@ -36,7 +36,7 @@ impl Vm {
             }
 
             Op::CallClosure => {
-                let call_site = self.ip - 1;
+                let call_site = self.instruction_start;
 
                 let argc = self.arg()?;
 

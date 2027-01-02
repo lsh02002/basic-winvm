@@ -6,18 +6,18 @@ impl Chunk {
         let mut out = String::new();
         let mut ip = 0;
         while ip < self.code.len() {
-            let offset = ip;
-            let op = Op::decode(self.code[ip])?;
-            ip += 1;
+            let instruction = self.decode_at(ip)?;
+            let offset = instruction.start;
+            let op = instruction.op;
+
+            ip = instruction.next;
             write!(
                 out,
                 "{offset:04}  {:>5}  {op:?}",
                 self.lines.get(offset).copied().unwrap_or(0)
             )
             .map_err(|e| e.to_string())?;
-            if op.has_operand() {
-                let arg = self.read_arg(ip)?;
-                ip += 4;
+            if let Some(arg) = instruction.operand {
                 write!(out, " {arg}").map_err(|e| e.to_string())?;
                 match op {
                     Op::Constant => {

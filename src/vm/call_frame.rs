@@ -23,7 +23,7 @@ impl Vm {
             }
 
             CallUser => {
-                let call_site = self.ip - 1;
+                let call_site = self.instruction_start;
 
                 let operand = self.arg()?;
 

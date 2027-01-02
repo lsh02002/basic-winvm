@@ -24,7 +24,7 @@ impl Vm {
     }
 
     pub(super) fn execute_event(&mut self, opcode: Op) -> Result<VmStatus, String> {
-        let call_site = self.ip - 1;
+        let call_site = self.instruction_start;
         let operand = self.arg()?;
 
         match opcode {

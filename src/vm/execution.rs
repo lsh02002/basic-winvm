@@ -42,6 +42,8 @@ impl Vm {
         input: &mut impl BufRead,
         out: &mut impl Write,
     ) -> Result<VmStatus, String> {
+        self.instruction_starts.as_ref().map_err(|e| e.clone())?;
+
         loop {
             #[cfg(windows)]
             self.tick_gui_task_scheduler()?;
@@ -74,8 +76,9 @@ impl Vm {
                     let is_line_start =
                         offset == 0 || self.chunk.lines.get(offset - 1).copied() != Some(line);
 
-                    let is_implicit_halt = offset + 1 == self.chunk.code.len()
-                        && self.chunk.code.get(offset) == Some(&(Op::Halt as u8));
+                    let is_implicit_halt = self.chunk.decode_at(offset).is_ok_and(|instruction| {
+                        instruction.op == Op::Halt && instruction.next == self.chunk.code.len()
+                    });
 
                     if is_line_start && !is_implicit_halt {
                         self.write_text(out, &format!("[{line}]"))?;
@@ -104,8 +107,10 @@ impl Vm {
                     if self.chunk.modern {
                         let propagated = self.propagating_exception.take();
 
-                        let explicit_throw =
-                            self.chunk.code.get(offset) == Some(&(Op::Throw as u8));
+                        let explicit_throw = self
+                            .chunk
+                            .decode_at(offset)
+                            .is_ok_and(|instruction| instruction.op == Op::Throw);
 
                         let catchable = e != "Interrupted"
                             || explicit_throw
@@ -153,9 +158,9 @@ impl Vm {
 
                     let opcode = self
                         .chunk
-                        .code
-                        .get(offset)
-                        .and_then(|&byte| Op::decode(byte).ok());
+                        .decode_at(offset)
+                        .ok()
+                        .map(|instruction| instruction.op);
 
                     if e != "Interrupted" {
                         self.last_error_code = crate::builtins::error_code(&e);
@@ -257,13 +262,24 @@ impl Vm {
         out: &mut impl Write,
     ) -> Result<VmStatus, String> {
         use Op::*;
-        let byte = *self
-            .chunk
-            .code
-            .get(self.ip)
-            .ok_or("instruction pointer out of bounds")?;
-        self.ip += 1;
-        let opcode = Op::decode(byte)?;
+
+        let starts = self.instruction_starts.as_ref().map_err(|e| e.clone())?;
+
+        if !starts.get(self.ip).copied().unwrap_or(false) {
+            return Err("instruction pointer is not an instruction boundary".into());
+        }
+
+        // 명령어 시작 주소 저장
+        self.instruction_start = self.ip;
+
+        // 가변 길이 명령어 읽기
+        let instruction = self.chunk.decode_at(self.instruction_start)?;
+
+        // 기존 arg() 함수를 유지하기 위해
+        // IP를 Operand 시작 주소에 위치시킴
+        self.ip = instruction.operand_offset;
+
+        let opcode = instruction.op;
         match opcode {
             Constant | StringConstant | GetGlobal | SetGlobal | BoolConstant | ParseBoolean =>
                 self.execute_stack(opcode),
@@ -485,6 +501,8 @@ impl Vm {
             | DbGridQuery => {
                 self.execute_database(opcode)
             }
+            Nop => { Ok(VmStatus::Running) }
+            PushInt => { self.execute_stack(opcode) }
         }
     }
 }

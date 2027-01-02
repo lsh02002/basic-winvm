@@ -81,6 +81,11 @@ impl Vm {
 
                 self.stack.push(Value::Boolean(value));
             }
+
+            PushInt => {
+                let value = self.arg()? as u32 as i32;
+                self.stack.push(Value::Number(value as f64));
+            }
             _ => unreachable!("opcode routed to wrong stack handler"),
         }
         Ok(VmStatus::Running)
@@ -107,7 +112,15 @@ impl Vm {
         if target >= self.chunk.code.len() {
             return Err("jump out of bounds".into());
         }
+
+        let starts = self.instruction_starts.as_ref().map_err(|e| e.clone())?;
+
+        if !starts.get(target).copied().unwrap_or(false) {
+            return Err("jump target is not an instruction boundary".into());
+        }
+
         self.ip = target;
+
         Ok(())
     }
 

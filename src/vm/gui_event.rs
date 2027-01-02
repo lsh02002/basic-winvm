@@ -81,7 +81,7 @@ impl Vm {
             return Err("GUIRUN cannot be called inside a GUI callback".into());
         }
 
-        let call_site = self.ip.checked_sub(1).ok_or("Invalid GUI call site")?;
+        let call_site = self.instruction_start;
 
         loop {
             // Windows 메시지 및 Layout 처리
