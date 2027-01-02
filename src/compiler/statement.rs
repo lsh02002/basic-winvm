@@ -222,6 +222,13 @@ impl Compiler {
                 self.expect(RParen)?;
                 self.emit(opcode);
             }
+            Ident(name) if
+                self.modern.is_some() &&
+                super::database::statement_spec(&name).is_some()
+            => {
+                let call = super::database::statement_spec(&name).unwrap();
+                self.compile_db_call(call)?;
+            }
             Ident(name) => self.assignment(name)?,
             Print => self.print_statement()?,
             Goto => {

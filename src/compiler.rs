@@ -25,6 +25,8 @@ mod file;
 mod statement;
 mod expression;
 mod legacy;
+mod database;
+
 pub use legacy::compile_legacy;
 
 struct Fixup {

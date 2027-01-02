@@ -222,4 +222,24 @@ define_opcodes! {
     GuiTabAttach        = 182 => false,
     GuiTabSelect        = 183 => false,
     GuiTabSelectedIndex = 184 => false,
+
+    // SQLite
+    DbOpen        = 185 => false,
+    DbClose       = 186 => false,
+    DbExecute     = 187 => true,
+    DbQuery       = 188 => true,
+    DbRowCount    = 189 => false,
+    DbColumnCount = 190 => false,
+    DbColumnName  = 191 => false,
+    DbGet         = 192 => false,
+    DbIsNull      = 193 => false,
+    DbAffectedRows = 194 => false,
+
+    // Transaction
+    DbBegin       = 195 => false,
+    DbCommit      = 196 => false,
+    DbRollback    = 197 => false,
+
+    // DataGrid Binding
+    DbGridQuery   = 198 => true,
 }

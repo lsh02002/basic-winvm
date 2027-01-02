@@ -218,6 +218,7 @@ impl Vm {
                 }
 
                 VmStatus::Halted => {
+                    self.db.shutdown();
                     self.gui.close()?;
                     self.files.close_all()?;
 
@@ -236,6 +237,7 @@ impl Vm {
                 }
 
                 VmStatus::SystemExit => {
+                    self.db.shutdown();
                     self.gui.close()?;
 
                     self.files.close_all()?;
@@ -422,6 +424,22 @@ impl Vm {
             | GuiTabSelect
             | GuiTabSelectedIndex => {
                 self.execute_gui(opcode)
+            }
+            | DbOpen
+            | DbClose
+            | DbExecute
+            | DbQuery
+            | DbRowCount
+            | DbColumnCount
+            | DbColumnName
+            | DbGet
+            | DbIsNull
+            | DbAffectedRows
+            | DbBegin
+            | DbCommit
+            | DbRollback
+            | DbGridQuery => {
+                self.execute_database(opcode)
             }
         }
     }

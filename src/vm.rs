@@ -33,6 +33,7 @@ mod collection;
 mod closure;
 mod task;
 mod gui;
+mod database;
 
 #[cfg(windows)]
 mod gui_event;
@@ -174,6 +175,7 @@ pub struct Vm {
     gui: crate::gui::GuiRuntime,
     #[cfg(windows)]
     gui_handlers: std::collections::HashMap<(u16, crate::gui::GuiEventKind), Vec<usize>>,
+    db: crate::database::DbRuntime,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -273,6 +275,7 @@ impl Vm {
             gui: crate::gui::GuiRuntime::default(),
             #[cfg(windows)]
             gui_handlers: std::collections::HashMap::new(),
+            db: crate::database::DbRuntime::default(),
         }
     }
 }

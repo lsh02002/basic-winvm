@@ -441,3 +441,73 @@ impl GuiRuntime {
         Ok(())
     }
 }
+
+impl GuiRuntime {
+    pub(crate) fn grid_load_data(
+        &mut self,
+        id: u16,
+        columns: &[String],
+        rows: &[Vec<String>]
+    ) -> Result<(), String> {
+        let control = self.typed_control(id, ControlKind::DataGrid)?;
+
+        if columns.is_empty() || columns.len() > 128 {
+            return Err("Invalid DataGrid columns".into());
+        }
+
+        if rows.len() > 32767 {
+            return Err("Too many DataGrid rows".into());
+        }
+
+        // 기존 DataGrid를 변경하기 전에 검사
+        for column in columns {
+            wide(column)?;
+        }
+
+        for row in rows {
+            if row.len() != columns.len() {
+                return Err("Invalid DataGrid row".into());
+            }
+
+            for cell in row {
+                wide(cell)?;
+            }
+        }
+
+        // 기존 행 제거
+        self.grid_clear(id)?;
+
+        // 기존 열 제거
+        let mut count = self.advanced.columns.get(&id).copied().unwrap_or(0);
+
+        while count > 0 {
+            let result = unsafe {
+                SendMessageW(control.hwnd, LVM_DELETECOLUMN, (count - 1) as usize, 0)
+            };
+
+            if result == 0 {
+                return Err("Cannot remove DataGrid column".into());
+            }
+
+            count -= 1;
+
+            self.advanced.columns.insert(id, count);
+        }
+
+        // SQL 결과의 컬럼명 추가
+        for column in columns {
+            self.grid_add_column(id, column, 140)?;
+        }
+
+        // SQL 결과의 행 추가
+        for (row_index, row) in rows.iter().enumerate() {
+            self.grid_add_row(id, &row[0])?;
+
+            for (column_index, text) in row.iter().enumerate().skip(1) {
+                self.grid_set_cell(id, row_index as i32, column_index as i32, text)?;
+            }
+        }
+
+        Ok(())
+    }
+}

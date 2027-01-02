@@ -10,6 +10,7 @@ pub mod fileio;
 pub mod music;
 pub mod vm;
 pub mod gui;
+pub mod database;
 
 pub fn interpret(source: &str, out: &mut impl std::io::Write) -> Result<(), String> {
     let chunk = compiler::compile(source)?;

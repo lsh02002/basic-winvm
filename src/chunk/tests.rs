@@ -190,6 +190,20 @@ fn existing_opcode_ids_and_operands_are_stable() {
         (Op::GuiTabAttach, false), // 182
         (Op::GuiTabSelect, false), // 183
         (Op::GuiTabSelectedIndex, false), // 184
+        (Op::DbOpen, false), // 185
+        (Op::DbClose, false), // 186
+        (Op::DbExecute, true), // 187
+        (Op::DbQuery, true), // 188
+        (Op::DbRowCount, false), // 189
+        (Op::DbColumnCount, false), // 190
+        (Op::DbColumnName, false), // 191
+        (Op::DbGet, false), // 192
+        (Op::DbIsNull, false), // 193
+        (Op::DbAffectedRows, false), // 194
+        (Op::DbBegin, false), // 195
+        (Op::DbCommit, false), // 196
+        (Op::DbRollback, false), // 197
+        (Op::DbGridQuery, true), // 198
     ];
 
     for (id, &(op, has_operand)) in expected.iter().enumerate() {
@@ -201,7 +215,7 @@ fn existing_opcode_ids_and_operands_are_stable() {
 
 #[test]
 fn unknown_opcodes_are_rejected() {
-    for byte in 185u8..=255 {
+    for byte in 199u8..=255 {
         assert_eq!(Op::decode(byte), Err(format!("unknown opcode {byte}")));
     }
 }

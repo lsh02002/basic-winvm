@@ -138,6 +138,7 @@ fn key(name: &str) -> String {
 
 fn check_name(name: &str) -> Result<(), String> {
     if
+        crate::compiler::database::is_reserved(name) ||
         matches!(
             name,
             "LIST" |

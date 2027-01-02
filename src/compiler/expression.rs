@@ -98,6 +98,13 @@ impl Compiler {
                 self.expect(RParen)?;
                 self.emit(opcode);
             }
+            Ident(name) if
+                self.modern.is_some() &&
+                super::database::expression_spec(&name).is_some()
+            => {
+                let call = super::database::expression_spec(&name).unwrap();
+                self.compile_db_call(call)?;
+            }
             Ident(name) => {
                 let name = self.modern_qualified_name(name)?;
                 if self.modern.is_some() && self.peek() == &Token::Dot {
