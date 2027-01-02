@@ -548,4 +548,29 @@ impl GuiRuntime {
 
         Ok(())
     }
+
+    pub(crate) fn tab_reset(&mut self, id: u16) -> Result<(), String> {
+        let control = self.typed_control(id, ControlKind::TabControl)?;
+
+        if self
+            .advanced
+            .tab_pages
+            .values()
+            .any(|&(owner, _)| owner == id)
+        {
+            return Err("Cannot reset a tab with attached controls".into());
+        }
+
+        let result = unsafe { SendMessageW(control.hwnd, TCM_DELETEALLITEMS, 0, 0) };
+
+        if result == 0 {
+            let count = unsafe { SendMessageW(control.hwnd, TCM_GETITEMCOUNT, 0, 0) };
+
+            if count != 0 {
+                return Err("Cannot reset tabs".into());
+            }
+        }
+
+        Ok(())
+    }
 }

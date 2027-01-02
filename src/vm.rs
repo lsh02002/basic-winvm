@@ -38,6 +38,7 @@ mod multi_window;
 mod record;
 mod stack;
 mod studio;
+mod studio_project;
 mod system;
 mod task;
 

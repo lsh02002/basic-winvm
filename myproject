@@ -1,2 +1,7 @@
-BWF1
-1:51:61:07:TextBox6:안녕하세요?0:1:12:502:703:1502:406:Button6:Button0:1:22:503:1403:1502:508:GroupBox8:GroupBox0:1:32:503:2203:1503:1208:CheckBox8:CheckBox0:1:42:603:2503:1302:308:CheckBox8:CheckBox0:1:52:603:2903:1302:30
+GuiWindowOpen(1, "Generated Form", 580, 480)
+GuiAddControl("TextBox", 1, "안녕하세요?", 50, 70, 150, 40)
+GuiAddControl("Button", 2, "Button", 50, 140, 150, 50)
+GuiAddControl("GroupBox", 3, "GroupBox", 50, 220, 150, 120)
+GuiAddControl("CheckBox", 4, "CheckBox", 60, 250, 130, 30)
+GuiAddControl("CheckBox", 5, "CheckBox", 60, 290, 130, 30)
+GuiRun()

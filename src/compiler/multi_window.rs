@@ -60,6 +60,12 @@ pub(super) fn statement_spec(name: &str) -> Option<(Op, usize)> {
         "STUDIOWRITESOURCE" => (Op::StudioWriteSource, 2),
         "GUIBASICHIGHLIGHT" => (Op::GuiBasicHighlight, 1),
 
+        "STUDIOPROJECTFILES" => (Op::StudioProjectFiles, 2),
+        "GUITABRESET" => (Op::GuiTabReset, 1),
+        "GUILISTRESET" => (Op::GuiListReset, 1),
+        "GUIEDITORINDENT" => (Op::GuiEditorIndent, 1),
+        "GUIEDITORLOCKCLOSE" => (Op::GuiEditorLockClose, 0),
+
         _ => {
             return None;
         }
@@ -116,6 +122,11 @@ pub(super) fn expression_spec(name: &str) -> Option<(Op, usize)> {
         "STUDIOCHECKFILE" => (Op::StudioCheckFile, 1),
         "STUDIORUNFILE" => (Op::StudioRunFile, 1),
         "GUIEDITORPOSITION" => (Op::GuiEditorPosition, 1),
+
+        "STUDIOPATH" => (Op::StudioPath, 1),
+        "STUDIOPATHNAME" => (Op::StudioPathName, 1),
+        "GUIEDITORFIND" => (Op::GuiEditorFind, 2),
+        "GUIEDITORREPLACEALL" => (Op::GuiEditorReplaceAll, 3),
 
         _ => {
             return None;

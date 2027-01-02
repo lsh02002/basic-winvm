@@ -558,6 +558,17 @@ impl Vm {
             | GuiEditorPosition => {
                 self.execute_studio(opcode)
             }
+            | StudioPath
+            | StudioPathName
+            | StudioProjectFiles
+            | GuiTabReset
+            | GuiListReset
+            | GuiEditorFind
+            | GuiEditorReplaceAll
+            | GuiEditorIndent
+            | GuiEditorLockClose => {
+                self.execute_studio_project(opcode)
+            }
         }
     }
 }

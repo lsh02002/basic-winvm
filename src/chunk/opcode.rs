@@ -390,4 +390,14 @@ define_opcodes! {
     StudioRunFile = 302 => false,
     GuiBasicHighlight = 303 => false,
     GuiEditorPosition = 304 => false,
+
+    StudioPath = 305 => false,
+    StudioPathName = 306 => false,
+    StudioProjectFiles = 307 => false,
+    GuiTabReset = 308 => false,
+    GuiListReset = 309 => false,
+    GuiEditorFind = 310 => false,
+    GuiEditorReplaceAll = 311 => false,
+    GuiEditorIndent = 312 => false,
+    GuiEditorLockClose = 313 => false,
 }

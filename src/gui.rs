@@ -1,4 +1,7 @@
 #[cfg(windows)]
+mod studio_project;
+
+#[cfg(windows)]
 mod studio;
 
 #[cfg(windows)]
