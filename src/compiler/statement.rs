@@ -90,6 +90,11 @@ impl Compiler {
                         return Err(format!("expected variable after LET, got {other:?}"));
                     }
                 }
+            Ident(name) if self.modern.is_some() && name == "AWAIT" => {
+                self.expression(12)?;
+                self.emit(Op::AwaitTask);
+                self.emit(Op::Discard);
+            }
             Ident(name) => self.assignment(name)?,
             Print => self.print_statement()?,
             Goto => {
@@ -166,7 +171,6 @@ impl Compiler {
                 // 입력받을 변수
                 let name = match self.advance() {
                     Ident(name) => name,
-
                     _ => {
                         return Err("expected variable after INPUT".into());
                     }
@@ -174,7 +178,7 @@ impl Compiler {
 
                 let kind = self.variable_type(&name);
 
-                if kind.is_collection() {
+                if kind.is_collection() || matches!(kind, BasicType::Closure | BasicType::Task) {
                     return Err("INPUT requires a scalar variable".into());
                 }
 

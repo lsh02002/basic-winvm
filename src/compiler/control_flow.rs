@@ -22,7 +22,10 @@ impl Compiler {
                     BasicType::Record(_) |
                     BasicType::Object(_) |
                     BasicType::List |
-                    BasicType::Dictionary
+                    BasicType::Dictionary |
+                    BasicType::Closure |
+                    BasicType::Task
+
             )
         {
             return Err("FOR requires a numeric variable".into());

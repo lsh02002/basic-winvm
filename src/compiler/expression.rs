@@ -11,6 +11,17 @@ impl Compiler {
                 let index = self.chunk.constant(n)?;
                 self.emit_arg(Op::Constant, index);
             }
+            Ident(name) if self.modern.is_some() && name == "AWAIT" => {
+                self.expression(12)?;
+                self.emit(Op::AwaitTask);
+            }
+            Ident(name) if self.modern.is_some() && name == "DELAY" => {
+                self.expect(LParen)?;
+                self.expression(1)?;
+                self.expect(RParen)?;
+
+                self.emit(Op::DelayTask);
+            }
             Ident(name) if self.modern.is_some() && name == "LAMBDA" => {
                 self.modern_lambda()?;
             }

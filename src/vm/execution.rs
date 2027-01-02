@@ -57,7 +57,12 @@ impl Vm {
                 }
             }
 
-            let offset = self.ip;
+            let resumed_error = self.task_resume_error.take();
+            let is_resumed_failure = resumed_error.is_some();
+            let offset = resumed_error
+                .as_ref()
+                .map(|(offset, _)| *offset)
+                .unwrap_or(self.ip);
 
             if self.trace_enabled {
                 if let Some(&line) = self.chunk.lines.get(offset) {
@@ -79,7 +84,13 @@ impl Vm {
             let stack_depth = self.stack.len();
 
             // step은 반복당 반드시 한 번만 호출
-            let status = match self.step(input, out) {
+            let step_result = if let Some((_, message)) = resumed_error {
+                Err(message)
+            } else {
+                self.step(input, out)
+            };
+
+            let status = match step_result {
                 Ok(status) => status,
 
                 Err(e) => {
@@ -92,7 +103,13 @@ impl Vm {
                         let explicit_throw =
                             self.chunk.code.get(offset) == Some(&(Op::Throw as u8));
 
-                        if e != "Interrupted" || explicit_throw || propagated.is_some() {
+                        let catchable =
+                            e != "Interrupted" ||
+                            explicit_throw ||
+                            propagated.is_some() ||
+                            is_resumed_failure;
+
+                        if catchable {
                             let exception = propagated.unwrap_or(ExceptionRecord {
                                 message: e,
                                 offset,
@@ -117,6 +134,12 @@ impl Vm {
                         }
 
                         self.try_stack.clear();
+
+                        if self.active_task != 0 && catchable {
+                            self.complete_task(Err(e))?;
+
+                            continue;
+                        }
                     }
 
                     // 이하 기존 오류 처리 코드 유지
@@ -170,6 +193,12 @@ impl Vm {
                     );
                 }
             };
+
+            if self.active_task != 0 && status != VmStatus::Running {
+                self.complete_task(Err("STOP/END/SYSTEM is not allowed in an async task".into()))?;
+
+                continue;
+            }
 
             match status {
                 VmStatus::Running => {}
@@ -345,6 +374,7 @@ impl Vm {
             | DictionaryContainsKey
             | ListInsert => self.execute_collection(opcode),
             MakeClosure | CallClosure | NullClosure => self.execute_closure(opcode),
+            SpawnTask | AwaitTask | DelayTask | NullTask | Discard => self.execute_task(opcode),
         }
     }
 }

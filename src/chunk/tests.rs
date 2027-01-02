@@ -146,6 +146,11 @@ fn existing_opcode_ids_and_operands_are_stable() {
         (Op::ListContains, false),
         (Op::DictionaryContainsKey, false),
         (Op::ListInsert, false),
+        (Op::SpawnTask, true),
+        (Op::AwaitTask, false),
+        (Op::DelayTask, false),
+        (Op::NullTask, false),
+        (Op::Discard, false),
     ];
 
     for (id, &(op, has_operand)) in expected.iter().enumerate() {
@@ -157,7 +162,7 @@ fn existing_opcode_ids_and_operands_are_stable() {
 
 #[test]
 fn unknown_opcodes_are_rejected() {
-    for byte in 141u8..=255 {
+    for byte in 149u8..=255 {
         assert_eq!(Op::decode(byte), Err(format!("unknown opcode {byte}")));
     }
 }

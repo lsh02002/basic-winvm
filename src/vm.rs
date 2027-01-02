@@ -31,6 +31,7 @@ mod basic_event;
 mod exception;
 mod collection;
 mod closure;
+mod task;
 
 const MEMORY_SIZE: usize = 1024 * 1024;
 const DEFAULT_SEGMENT: u16 = 0x1000;
@@ -162,7 +163,10 @@ pub struct Vm {
     object_cells: usize,
     collections: Vec<collection::Collection>,
     try_stack: Vec<TryFrame>,
-    propagating_exception: Option<ExceptionRecord>,    
+    propagating_exception: Option<ExceptionRecord>,
+    tasks: Vec<task::TaskState>,
+    active_task: usize,
+    task_resume_error: Option<(usize, String)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -256,6 +260,9 @@ impl Vm {
             collections: Vec::new(),
             try_stack: Vec::new(),
             propagating_exception: None,
+            tasks: vec![task::TaskState::Running],
+            active_task: 0,
+            task_resume_error: None,
         }
     }
 }

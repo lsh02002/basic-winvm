@@ -268,8 +268,13 @@ impl Compiler {
 
         self.expect(Token::RParen)?;
         self.modern.as_mut().unwrap().calls.push((signature.slot, argc, self.line));
-        self.emit_arg(Op::CallUser, ((signature.slot as u32) << 8) | argc);
+        let op = if self.chunk.async_slots.contains(&signature.slot) {
+            Op::SpawnTask
+        } else {
+            Op::CallUser
+        };
 
+        self.emit_arg(op, ((signature.slot as u32) << 8) | argc);
         Ok(())
     }
 }

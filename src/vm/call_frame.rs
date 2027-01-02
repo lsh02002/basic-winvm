@@ -141,16 +141,27 @@ impl Vm {
     pub(super) fn complete_user_return(&mut self, result: Option<Value>) -> Result<(), String> {
         let frame = self.fn_stack.last().ok_or("missing function frame")?;
 
+        // 기존 함수 스택 검증
         if self.stack.len() != frame.stack_base || result.is_some() != frame.returns_value {
             return Err("invalid function stack".into());
         }
 
+        // 현재 Call Frame 제거
         let frame = self.fn_stack.pop().ok_or("missing function frame")?;
 
+        // ★ 추가: 비동기 Task의 최상위 함수 종료 처리
+        if self.active_task != 0 && self.fn_stack.is_empty() {
+            return self.complete_task(
+                result.ok_or_else(|| { "Async function returned no value".into() })
+            );
+        }
+
+        // 기존 일반 함수 반환값 처리
         if let Some(result) = result {
             self.stack.push(result);
         }
 
+        // 기존 호출 위치로 복귀
         self.jump(frame.return_ip)?;
 
         // 기존 Event 실행 기능 유지

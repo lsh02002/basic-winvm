@@ -137,7 +137,10 @@ fn key(name: &str) -> String {
 
 fn check_name(name: &str) -> Result<(), String> {
     if
-        matches!(name, "LIST" | "DICTIONARY") ||
+        matches!(
+            name,
+            "LIST" | "DICTIONARY" | "CLOSURE" | "LAMBDA" | "ASYNC" | "AWAIT" | "TASK" | "DELAY"
+        ) ||
         name.starts_with("FN") ||
         crate::builtins::lookup(name).is_some() ||
         crate::string_functions::lookup(name).is_some() ||
@@ -171,9 +174,21 @@ pub fn compile(source: &str) -> Result<Chunk, String> {
             format!("line {line}: {e}")
         )?;
 
-        let tokens = property
+        let mut tokens = property
             ::lower_property_line(tokens, &mut property_body, class.is_some())
             .map_err(|e| format!("line {line}: {e}"))?;
+
+        let is_async = matches!(tokens.first(), Some(Token::Ident(name)) if name == "ASYNC");
+
+        if is_async {
+            if class.is_some() || tokens.get(1) != Some(&Token::Function) {
+                return Err(
+                    format!("line {line}: ASYNC FUNCTION is supported only at module level")
+                );
+            }
+
+            tokens.remove(0);
+        }
 
         // 줄 번호 문법 금지
         if matches!(tokens.first(), Some(Token::Number(_))) {
@@ -270,6 +285,10 @@ pub fn compile(source: &str) -> Result<Chunk, String> {
             // 클래스 메서드 등록
             if class.is_some() {
                 c.chunk.method_slots.push(slot);
+            }
+
+            if is_async {
+                c.chunk.async_slots.push(slot);
             }
 
             c.chunk.function_names.push(name.clone());

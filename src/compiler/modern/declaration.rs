@@ -22,6 +22,7 @@ impl Compiler {
             "LIST" => BasicType::List,
             "DICTIONARY" => BasicType::Dictionary,
             "CLOSURE" => BasicType::Closure,
+            "TASK" => BasicType::Task,
             // 사용자 정의 자료형 검색
             _ => {
                 let t = self.modern_symbol(&t);
@@ -49,7 +50,11 @@ impl Compiler {
     }
 
     pub(super) fn emit_default(&mut self, kind: BasicType) -> Result<(), String> {
-        if kind.is_collection() {
+        if kind == BasicType::Task {
+            self.emit(Op::NullTask);
+        } else if kind == BasicType::Closure {
+            self.emit(Op::NullClosure);
+        } else if kind.is_collection() {
             self.emit_arg(Op::NullCollection, u32::from(kind == BasicType::Dictionary));
         } else if let BasicType::Object(type_id) = kind {
             self.emit_arg(Op::NullObject, type_id);
@@ -101,11 +106,17 @@ impl Compiler {
                 let kind = self.parse_type(&name)?;
 
                 if
-                    matches!(kind, BasicType::Record(_) | BasicType::Object(_)) ||
+                    matches!(
+                        kind,
+                        BasicType::Record(_) |
+                            BasicType::Object(_) |
+                            BasicType::Closure |
+                            BasicType::Task
+                    ) ||
                     kind.is_collection()
                 {
                     return Err(
-                        "Arrays of records, objects or collections are not supported yet".into()
+                        "Arrays of reference types and records are not supported yet".into()
                     );
                 }
 

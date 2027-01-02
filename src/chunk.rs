@@ -51,4 +51,6 @@ pub struct Chunk {
     pub try_regions: Vec<TryRegion>,
 
     pub closure_captures: std::collections::HashMap<usize, usize>,
+
+    pub async_slots: Vec<usize>,
 }

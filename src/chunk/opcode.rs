@@ -170,4 +170,9 @@ define_opcodes! {
     MakeClosure = 141 => true,
     CallClosure = 142 => true,
     NullClosure = 143 => false,
+    SpawnTask = 144 => true,
+    AwaitTask = 145 => false,
+    DelayTask = 146 => false,
+    NullTask  = 147 => false,
+    Discard   = 148 => false,
 }

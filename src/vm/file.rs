@@ -64,7 +64,8 @@ impl Vm {
                                 }
                                 | Value::Object { .. }
                                 | Value::Collection { .. }
-                                | Value::Closure(_) => {
+                                | Value::Closure(_)
+                                | Value::Task(_) => {
                                     return Err("WRITE requires a scalar value".into());
                                 }
                             }
