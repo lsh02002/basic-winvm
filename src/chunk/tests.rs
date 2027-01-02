@@ -1,5 +1,5 @@
-use super::{ Chunk, Op, RecordField, RecordType };
-use crate::value::{ BasicType, Value };
+use super::{Chunk, Op, RecordField, RecordType};
+use crate::value::{BasicType, Value};
 
 #[test]
 fn existing_opcode_ids_and_operands_are_stable() {
@@ -146,64 +146,64 @@ fn existing_opcode_ids_and_operands_are_stable() {
         (Op::ListContains, false),
         (Op::DictionaryContainsKey, false),
         (Op::ListInsert, false),
-        (Op::MakeClosure, true), // 141
-        (Op::CallClosure, true), // 142
-        (Op::NullClosure, false), // 143
-        (Op::SpawnTask, true), // 144
-        (Op::AwaitTask, false), // 145
-        (Op::DelayTask, false), // 146
-        (Op::NullTask, false), // 147
-        (Op::Discard, false), // 148
-        (Op::GuiOpen, false), // 149
-        (Op::GuiRun, false), // 150
-        (Op::GuiClose, false), // 151
-        (Op::GuiPoll, false), // 152
-        (Op::GuiIsOpen, false), // 153
-        (Op::GuiAddControl, false), // 154
-        (Op::GuiSetText, false), // 155
-        (Op::GuiGetText, false), // 156
-        (Op::GuiSetChecked, false), // 157
-        (Op::GuiIsChecked, false), // 158
-        (Op::GuiAddItem, false), // 159
-        (Op::GuiSelectItem, false), // 160
-        (Op::GuiSelectedIndex, false), // 161
-        (Op::GuiAddHandler, true), // 162
-        (Op::GuiRemoveHandler, true), // 163
-        (Op::GuiSetProgress, false), // 164
-        (Op::GuiGetProgress, false), // 165
-        (Op::GuiAddMenuItem, false), // 166
-        (Op::GuiStartTimer, false), // 167
-        (Op::GuiStopTimer, false), // 168
-        (Op::GuiMessageBox, false), // 169
-        (Op::GuiOpenFileDialog, false), // 170
-        (Op::GuiSaveFileDialog, false), // 171
-        (Op::GuiGridAddColumn, false), // 172
-        (Op::GuiGridAddRow, false), // 173
-        (Op::GuiGridSetCell, false), // 174
-        (Op::GuiGridGetCell, false), // 175
-        (Op::GuiGridSelectedRow, false), // 176
-        (Op::GuiGridRowCount, false), // 177
-        (Op::GuiGridClear, false), // 178
-        (Op::GuiTreeAddNode, false), // 179
+        (Op::MakeClosure, true),          // 141
+        (Op::CallClosure, true),          // 142
+        (Op::NullClosure, false),         // 143
+        (Op::SpawnTask, true),            // 144
+        (Op::AwaitTask, false),           // 145
+        (Op::DelayTask, false),           // 146
+        (Op::NullTask, false),            // 147
+        (Op::Discard, false),             // 148
+        (Op::GuiOpen, false),             // 149
+        (Op::GuiRun, false),              // 150
+        (Op::GuiClose, false),            // 151
+        (Op::GuiPoll, false),             // 152
+        (Op::GuiIsOpen, false),           // 153
+        (Op::GuiAddControl, false),       // 154
+        (Op::GuiSetText, false),          // 155
+        (Op::GuiGetText, false),          // 156
+        (Op::GuiSetChecked, false),       // 157
+        (Op::GuiIsChecked, false),        // 158
+        (Op::GuiAddItem, false),          // 159
+        (Op::GuiSelectItem, false),       // 160
+        (Op::GuiSelectedIndex, false),    // 161
+        (Op::GuiAddHandler, true),        // 162
+        (Op::GuiRemoveHandler, true),     // 163
+        (Op::GuiSetProgress, false),      // 164
+        (Op::GuiGetProgress, false),      // 165
+        (Op::GuiAddMenuItem, false),      // 166
+        (Op::GuiStartTimer, false),       // 167
+        (Op::GuiStopTimer, false),        // 168
+        (Op::GuiMessageBox, false),       // 169
+        (Op::GuiOpenFileDialog, false),   // 170
+        (Op::GuiSaveFileDialog, false),   // 171
+        (Op::GuiGridAddColumn, false),    // 172
+        (Op::GuiGridAddRow, false),       // 173
+        (Op::GuiGridSetCell, false),      // 174
+        (Op::GuiGridGetCell, false),      // 175
+        (Op::GuiGridSelectedRow, false),  // 176
+        (Op::GuiGridRowCount, false),     // 177
+        (Op::GuiGridClear, false),        // 178
+        (Op::GuiTreeAddNode, false),      // 179
         (Op::GuiTreeSelectedNode, false), // 180
-        (Op::GuiTabAdd, false), // 181
-        (Op::GuiTabAttach, false), // 182
-        (Op::GuiTabSelect, false), // 183
+        (Op::GuiTabAdd, false),           // 181
+        (Op::GuiTabAttach, false),        // 182
+        (Op::GuiTabSelect, false),        // 183
         (Op::GuiTabSelectedIndex, false), // 184
-        (Op::DbOpen, false), // 185
-        (Op::DbClose, false), // 186
-        (Op::DbExecute, true), // 187
-        (Op::DbQuery, true), // 188
-        (Op::DbRowCount, false), // 189
-        (Op::DbColumnCount, false), // 190
-        (Op::DbColumnName, false), // 191
-        (Op::DbGet, false), // 192
-        (Op::DbIsNull, false), // 193
-        (Op::DbAffectedRows, false), // 194
-        (Op::DbBegin, false), // 195
-        (Op::DbCommit, false), // 196
-        (Op::DbRollback, false), // 197
-        (Op::DbGridQuery, true), // 198
+        (Op::DbOpen, false),              // 185
+        (Op::DbClose, false),             // 186
+        (Op::DbExecute, true),            // 187
+        (Op::DbQuery, true),              // 188
+        (Op::DbRowCount, false),          // 189
+        (Op::DbColumnCount, false),       // 190
+        (Op::DbColumnName, false),        // 191
+        (Op::DbGet, false),               // 192
+        (Op::DbIsNull, false),            // 193
+        (Op::DbAffectedRows, false),      // 194
+        (Op::DbBegin, false),             // 195
+        (Op::DbCommit, false),            // 196
+        (Op::DbRollback, false),          // 197
+        (Op::DbGridQuery, true),          // 198
         (Op::GuiWindowOpen, false),
         (Op::GuiWindowSelect, false),
         (Op::GuiWindowClose, false),
@@ -246,7 +246,7 @@ fn existing_opcode_ids_and_operands_are_stable() {
 
 #[test]
 fn unknown_opcodes_are_rejected() {
-    for id in (230u16..=255).chain(274u16..=u16::MAX) {
+    for id in (230u16..=255).chain(285u16..=u16::MAX) {
         assert_eq!(Op::decode(id), Err(format!("unknown opcode {id}")));
     }
 }
@@ -263,7 +263,10 @@ fn emit_patch_and_read_preserve_bytecode_layout() {
 
     chunk.patch(offset, 42);
     chunk.emit(Op::Halt, 21);
-    assert_eq!(chunk.code, vec![Op::Jump as u8, 42, 0, 0, 0, Op::Halt as u8]);
+    assert_eq!(
+        chunk.code,
+        vec![Op::Jump as u8, 42, 0, 0, 0, Op::Halt as u8]
+    );
     assert_eq!(chunk.lines, vec![20, 20, 20, 20, 20, 21]);
     assert_eq!(chunk.read_arg(offset), Ok(42));
     assert_eq!(chunk.read_arg(3), Err("truncated operand".into()));
@@ -295,14 +298,13 @@ fn disassembly_preserves_offsets_annotations_and_line_numbers() {
 
     assert_eq!(
         chunk.disassemble(),
-        Ok(
-            concat!(
-                "0000      7  Constant 0 (12.5)\n",
-                "0005      7  StringConstant 0 (\"ABC\")\n",
-                "0010      8  GetGlobal 0 (N%)\n",
-                "0015      9  Halt\n"
-            ).into()
+        Ok(concat!(
+            "0000      7  Constant 0 (12.5)\n",
+            "0005      7  StringConstant 0 (\"ABC\")\n",
+            "0010      8  GetGlobal 0 (N%)\n",
+            "0015      9  Halt\n"
         )
+        .into())
     );
 }
 
@@ -356,13 +358,16 @@ fn default_values_include_nested_records() {
             RecordField {
                 name: "FLAG".into(),
                 kind: BasicType::Boolean,
-            }
+            },
         ],
         cells: 2,
         depth: 2,
     });
 
-    assert_eq!(chunk.default_value(BasicType::Integer), Ok(Value::Number(0.0)));
+    assert_eq!(
+        chunk.default_value(BasicType::Integer),
+        Ok(Value::Number(0.0))
+    );
     assert_eq!(
         chunk.default_value(BasicType::Record(1)),
         Ok(Value::Record {
@@ -376,7 +381,10 @@ fn default_values_include_nested_records() {
             ],
         })
     );
-    assert_eq!(chunk.default_value(BasicType::Record(2)), Err("Invalid record type".into()));
+    assert_eq!(
+        chunk.default_value(BasicType::Record(2)),
+        Err("Invalid record type".into())
+    );
 }
 
 #[test]
@@ -399,9 +407,15 @@ fn mixed_extended_bytecode_encoding() {
 
     assert_eq!(operand, 6);
 
-    assert_eq!(chunk.code, vec![255, 0, 1, 255, 1, 1, 214, 255, 255, 255, 17]);
+    assert_eq!(
+        chunk.code,
+        vec![255, 0, 1, 255, 1, 1, 214, 255, 255, 255, 17]
+    );
 
-    assert_eq!(chunk.lines, vec![10, 10, 10, 11, 11, 11, 11, 11, 11, 11, 12]);
+    assert_eq!(
+        chunk.lines,
+        vec![10, 10, 10, 11, 11, 11, 11, 11, 11, 11, 12]
+    );
 
     let first = chunk.decode_at(0).unwrap();
 
@@ -425,7 +439,10 @@ fn mixed_extended_bytecode_encoding() {
         vec![true, false, false, true, false, false, false, false, false, false, true]
     );
 
-    assert!(chunk.disassemble().unwrap().contains("0003     11  PushInt"));
+    assert!(chunk
+        .disassemble()
+        .unwrap()
+        .contains("0003     11  PushInt"));
 }
 
 #[test]
@@ -437,12 +454,17 @@ fn extended_decoder_rejects_invalid_bytecode() {
         (vec![255], "truncated extended opcode"),
         (vec![255, 1], "truncated extended opcode"),
         (vec![255, 17, 0], "Invalid extended opcode ID"),
-        (vec![255, 18, 1], "unknown opcode 274"),
+        (vec![255, 29, 1], "unknown opcode 285"),
         (vec![255, 1, 1], "truncated operand"),
     ] {
         chunk.code = bytes;
 
-        assert_eq!(chunk.decode_at(0), Err(expected.into()), "Failed for bytes: {:?}", chunk.code);
+        assert_eq!(
+            chunk.decode_at(0),
+            Err(expected.into()),
+            "Failed for bytes: {:?}",
+            chunk.code
+        );
     }
 }
 
@@ -451,7 +473,10 @@ fn bytecode_version_header_roundtrip() {
     use crate::chunk::BytecodeVersion;
 
     for version in [BytecodeVersion::V1, BytecodeVersion::V2] {
-        assert_eq!(BytecodeVersion::decode_header(&version.encode_header()), Ok(version));
+        assert_eq!(
+            BytecodeVersion::decode_header(&version.encode_header()),
+            Ok(version)
+        );
     }
 
     assert!(BytecodeVersion::decode_header(b"BWVM").is_err());
@@ -485,4 +510,27 @@ fn v1_compatible_and_upgrade_on_emit() {
     assert_eq!(chunk.format_version, BytecodeVersion::V2);
 
     assert_eq!(chunk.decode_at(0).unwrap().op, Op::Nop);
+}
+
+#[test]
+fn container_opcode_ids_are_stable() {
+    let ops = [
+        Op::GuiAddChild,
+        Op::GuiRemoveControl,
+        Op::GuiControlExists,
+        Op::GuiControlParent,
+        Op::GuiScrollRange,
+        Op::GuiScrollSet,
+        Op::GuiScrollGet,
+        Op::GuiEditSelect,
+        Op::GuiEditAction,
+        Op::GuiRichFormat,
+        Op::GuiRichBackColor,
+    ];
+
+    for (offset, op) in ops.into_iter().enumerate() {
+        assert_eq!(Op::decode(274 + (offset as u16)), Ok(op));
+
+        assert!(!op.has_operand());
+    }
 }

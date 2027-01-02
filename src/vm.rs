@@ -1,15 +1,15 @@
-use crate::chunk::{ Chunk, Op };
-use crate::fileio::{ file_number, FileTable };
-use crate::graphics::{ sprite_layout, Graphics, PutMode, PAGE_COUNT, TEXT_COLS, TEXT_ROWS };
+use crate::chunk::{Chunk, Op};
+use crate::fileio::{file_number, FileTable};
+use crate::graphics::{sprite_layout, Graphics, PutMode, PAGE_COUNT, TEXT_COLS, TEXT_ROWS};
 use crate::music::PlayState;
-use crate::value::{ BasicType, Value };
+use crate::value::{BasicType, Value};
 use crossterm::{
-    event::{ self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers },
-    terminal::{ disable_raw_mode, enable_raw_mode },
+    event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers},
+    terminal::{disable_raw_mode, enable_raw_mode},
 };
 use std::collections::VecDeque;
 use std::io::IsTerminal;
-use std::io::{ self, BufRead, Write };
+use std::io::{self, BufRead, Write};
 use std::time::Duration;
 
 mod arithmetic;
@@ -19,11 +19,13 @@ mod call_frame;
 mod closure;
 mod collection;
 mod console;
+mod container_gui;
 mod control_flow;
 mod database;
 mod errors;
 mod exception;
 mod execution;
+mod extra_gui;
 mod file;
 mod functions;
 mod graphics;
@@ -36,7 +38,6 @@ mod record;
 mod stack;
 mod system;
 mod task;
-mod extra_gui;
 
 #[cfg(windows)]
 mod gui_event;
@@ -231,7 +232,9 @@ impl BasicArray {
         let mut offset = 0;
 
         for (&index, &size) in indices.iter().zip(self.dimensions.iter()) {
-            let index = index.checked_sub(self.lower_bound).ok_or("subscript out of range")?;
+            let index = index
+                .checked_sub(self.lower_bound)
+                .ok_or("subscript out of range")?;
 
             if index >= size {
                 return Err("subscript out of range".into());
@@ -252,11 +255,14 @@ impl Vm {
             instruction_start: 0,
             instruction_starts: chunk.instruction_starts(),
             stack: Vec::new(),
-            globals: chunk.globals
+            globals: chunk
+                .globals
                 .iter()
                 .enumerate()
                 .map(|(index, name)| {
-                    let kind = chunk.global_type(index).unwrap_or_else(|| BasicType::stored(name));
+                    let kind = chunk
+                        .global_type(index)
+                        .unwrap_or_else(|| BasicType::stored(name));
 
                     kind.default_value()
                 })
@@ -331,7 +337,11 @@ impl Vm {
 }
 
 fn bool_num(value: bool) -> f64 {
-    if value { -1.0 } else { 0.0 }
+    if value {
+        -1.0
+    } else {
+        0.0
+    }
 }
 
 #[cfg(test)]

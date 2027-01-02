@@ -1,13 +1,20 @@
-use super::{ controls::{ Control, ControlKind }, native::GuiRuntime };
+use super::{
+    controls::{Control, ControlKind},
+    native::GuiRuntime,
+};
 
-use std::{ collections::HashMap, mem::{ size_of, zeroed }, ptr::{ null, null_mut } };
+use std::{
+    collections::HashMap,
+    mem::{size_of, zeroed},
+    ptr::{null, null_mut},
+};
 
 use windows_sys::Win32::{
-    Foundation::{ POINT, SYSTEMTIME, HANDLE },
+    Foundation::{HANDLE, POINT, SYSTEMTIME},
     Graphics::Gdi::DeleteObject,
     UI::{
         Controls::*,
-        Input::KeyboardAndMouse::{ EnableWindow, IsWindowEnabled },
+        Input::KeyboardAndMouse::{EnableWindow, IsWindowEnabled},
         WindowsAndMessaging::*,
     },
 };
@@ -71,7 +78,7 @@ pub(super) fn init_extra_controls() -> Result<(), String> {
 fn parse_date(text: &str) -> Result<SYSTEMTIME, String> {
     let mut parts = text.split('-');
 
-    let invalid = || { "Invalid date; expected YYYY-MM-DD".to_string() };
+    let invalid = || "Invalid date; expected YYYY-MM-DD".to_string();
 
     let year = parts
         .next()
@@ -133,13 +140,12 @@ impl GuiRuntime {
         &mut self,
         toolbar: u16,
         id: u16,
-        text: &str
+        text: &str,
     ) -> Result<(), String> {
         let hwnd = self.extra_control(toolbar, ControlKind::ToolBar)?.hwnd;
 
-        if
-            self.extra_controls.toolbar_buttons.contains_key(&id) ||
-            self.extra.menu_ids.contains(&id)
+        if self.extra_controls.toolbar_buttons.contains_key(&id)
+            || self.extra.menu_ids.contains(&id)
         {
             return Err("Duplicate command ID".into());
         }
@@ -185,7 +191,7 @@ impl GuiRuntime {
         &mut self,
         toolbar: u16,
         id: u16,
-        enabled: bool
+        enabled: bool,
     ) -> Result<(), String> {
         let hwnd = self.extra_control(toolbar, ControlKind::ToolBar)?.hwnd;
 
@@ -194,7 +200,12 @@ impl GuiRuntime {
         }
 
         let result = unsafe {
-            SendMessageW(hwnd, TB_ENABLEBUTTON, id as usize, if enabled { 1 } else { 0 })
+            SendMessageW(
+                hwnd,
+                TB_ENABLEBUTTON,
+                id as usize,
+                if enabled { 1 } else { 0 },
+            )
         };
 
         if result == 0 {
@@ -214,7 +225,7 @@ impl GuiRuntime {
                 value
                     .trim()
                     .parse::<i32>()
-                    .map_err(|_| { "Invalid status parts".to_string() })
+                    .map_err(|_| "Invalid status parts".to_string())
             })
             .collect::<Result<_, _>>()?;
 
@@ -272,8 +283,8 @@ impl GuiRuntime {
     pub(crate) fn status_get(&mut self, id: u16, part: usize) -> Result<String, String> {
         let hwnd = self.status_part(id, part)?.hwnd;
 
-        let length = ((unsafe { SendMessageW(hwnd, SB_GETTEXTLENGTHW, part, 0) }) &
-            0xffff) as usize;
+        let length =
+            ((unsafe { SendMessageW(hwnd, SB_GETTEXTLENGTHW, part, 0) }) & 0xffff) as usize;
 
         let mut text = vec![0u16; length + 1];
 
@@ -281,10 +292,7 @@ impl GuiRuntime {
             SendMessageW(hwnd, SB_GETTEXTW, part, text.as_mut_ptr() as isize);
         }
 
-        let end = text
-            .iter()
-            .position(|&c| c == 0)
-            .unwrap_or(length);
+        let end = text.iter().position(|&c| c == 0).unwrap_or(length);
 
         Ok(String::from_utf16_lossy(&text[..end]))
     }
@@ -295,15 +303,14 @@ impl GuiRuntime {
 
         let date = parse_date(text)?;
 
-        if
-            (unsafe {
-                SendMessageW(
-                    hwnd,
-                    DTM_SETSYSTEMTIME,
-                    GDT_VALID as usize,
-                    &date as *const _ as isize
-                )
-            }) == 0
+        if (unsafe {
+            SendMessageW(
+                hwnd,
+                DTM_SETSYSTEMTIME,
+                GDT_VALID as usize,
+                &date as *const _ as isize,
+            )
+        }) == 0
         {
             return Err("Cannot set date".into());
         }
@@ -317,15 +324,17 @@ impl GuiRuntime {
 
         let mut date: SYSTEMTIME = unsafe { zeroed() };
 
-        let result = unsafe {
-            SendMessageW(hwnd, DTM_GETSYSTEMTIME, 0, &mut date as *mut _ as isize)
-        };
+        let result =
+            unsafe { SendMessageW(hwnd, DTM_GETSYSTEMTIME, 0, &mut date as *mut _ as isize) };
 
         if result != (GDT_VALID as isize) {
             return Err("Cannot read date".into());
         }
 
-        Ok(format!("{:04}-{:02}-{:02}", date.wYear, date.wMonth, date.wDay))
+        Ok(format!(
+            "{:04}-{:02}-{:02}",
+            date.wYear, date.wMonth, date.wDay
+        ))
     }
 
     // 날짜 표시 형식
@@ -378,11 +387,15 @@ impl GuiRuntime {
 
         let hwnd = self.hwnd.ok_or("Missing window")?;
 
-        let items = self.extra_controls.menus.get(&menu).ok_or("Unknown context menu")?;
+        let items = self
+            .extra_controls
+            .menus
+            .get(&menu)
+            .ok_or("Unknown context menu")?;
 
         let items: Vec<_> = items
             .iter()
-            .map(|(id, text)| { Ok((*id, wide(text)?)) })
+            .map(|(id, text)| Ok((*id, wide(text)?)))
             .collect::<Result<_, String>>()?;
 
         unsafe {
@@ -413,7 +426,7 @@ impl GuiRuntime {
                 point.y,
                 0,
                 hwnd,
-                null()
+                null(),
             );
 
             DestroyMenu(popup);
@@ -424,15 +437,15 @@ impl GuiRuntime {
 
     // 기존 Bitmap 해제
     fn clear_bitmap(&mut self, id: u16, hwnd: windows_sys::Win32::Foundation::HWND) {
-        let returned = (unsafe {
-            SendMessageW(hwnd, STM_SETIMAGE, IMAGE_BITMAP as usize, 0)
-        }) as HANDLE;
+        let returned =
+            (unsafe { SendMessageW(hwnd, STM_SETIMAGE, IMAGE_BITMAP as usize, 0) }) as HANDLE;
 
         let old = self.extra_controls.images.remove(&id);
 
-        if
-            !returned.is_null() &&
-            old.as_ref().is_none_or(|img| { returned != img.loaded && returned != img.displayed })
+        if !returned.is_null()
+            && old
+                .as_ref()
+                .is_none_or(|img| returned != img.loaded && returned != img.displayed)
         {
             unsafe {
                 DeleteObject(returned);
@@ -453,7 +466,14 @@ impl GuiRuntime {
         let path = wide(path)?;
 
         let loaded = unsafe {
-            LoadImageW(null_mut(), path.as_ptr(), IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE)
+            LoadImageW(
+                null_mut(),
+                path.as_ptr(),
+                IMAGE_BITMAP,
+                0,
+                0,
+                LR_LOADFROMFILE,
+            )
         };
 
         if loaded.is_null() {
@@ -466,9 +486,8 @@ impl GuiRuntime {
             SendMessageW(hwnd, STM_SETIMAGE, IMAGE_BITMAP as usize, loaded as isize);
         }
 
-        let displayed = (unsafe {
-            SendMessageW(hwnd, STM_GETIMAGE, IMAGE_BITMAP as usize, 0)
-        }) as HANDLE;
+        let displayed =
+            (unsafe { SendMessageW(hwnd, STM_GETIMAGE, IMAGE_BITMAP as usize, 0) }) as HANDLE;
 
         if displayed.is_null() {
             unsafe {
@@ -478,10 +497,9 @@ impl GuiRuntime {
             return Err("Cannot display BMP image".into());
         }
 
-        self.extra_controls.images.insert(id, ImageHandles {
-            loaded,
-            displayed,
-        });
+        self.extra_controls
+            .images
+            .insert(id, ImageHandles { loaded, displayed });
 
         Ok(())
     }
@@ -518,5 +536,13 @@ impl GuiRuntime {
         }
 
         Ok(())
+    }
+
+    pub(super) fn forget_extra_control(&mut self, id: u16) {
+        self.extra_controls.images.remove(&id);
+
+        self.extra_controls
+            .toolbar_buttons
+            .retain(|_, owner| *owner != id);
     }
 }

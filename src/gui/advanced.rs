@@ -411,8 +411,10 @@ impl GuiRuntime {
 
         let control = self.get_control(control_id)?;
 
-        if control.kind == ControlKind::TabControl {
-            return Err("Nested TabControl is not supported".into());
+        if control.kind == ControlKind::TabControl
+            || control.parent != self.get_control(tab_id)?.parent
+        {
+            return Err("Tab and attached control must share a parent; no nested tabs".into());
         }
 
         let result = unsafe {
@@ -456,6 +458,26 @@ impl GuiRuntime {
         }
 
         Ok(())
+    }
+
+    pub(super) fn forget_advanced_control(&mut self, id: u16) {
+        self.advanced.columns.remove(&id);
+
+        self.advanced.nodes.retain(|&(owner, _), _| owner != id);
+
+        for (&child, &(tab, _)) in &self.advanced.tab_pages {
+            if tab == id {
+                if let Some(c) = self.controls.get(&child) {
+                    unsafe {
+                        ShowWindow(c.hwnd, SW_SHOW);
+                    }
+                }
+            }
+        }
+
+        self.advanced
+            .tab_pages
+            .retain(|&child, (tab, _)| child != id && *tab != id);
     }
 }
 

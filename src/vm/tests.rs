@@ -1,4 +1,4 @@
-use super::{ Chunk, Op, Value, Vm, VmStatus };
+use super::{Chunk, Op, Value, Vm, VmStatus};
 use std::io::Cursor;
 
 fn step(vm: &mut Vm) -> VmStatus {
@@ -43,7 +43,11 @@ fn comparisons_preserve_legacy_and_modern_types() {
         for _ in 0..3 {
             assert_eq!(step(&mut vm), VmStatus::Running);
         }
-        let expected = if modern { Value::Boolean(true) } else { Value::Number(-1.0) };
+        let expected = if modern {
+            Value::Boolean(true)
+        } else {
+            Value::Number(-1.0)
+        };
         assert_eq!(vm.stack, vec![expected]);
     }
 }
@@ -65,9 +69,8 @@ fn terminal_status_dispatch() {
 
 #[test]
 fn records_and_call_frames() {
-    let chunk = crate::compiler
-        ::compile(
-            r#"
+    let chunk = crate::compiler::compile(
+        r#"
 Type Pair
     X As Integer
 End Type
@@ -80,12 +83,14 @@ Function Twice(n As Integer) As Integer
     Dim x As Integer = n + 1
     Return x + x
 End Function
-"#
-        )
-        .expect("compile sample");
+"#,
+    )
+    .expect("compile sample");
     let mut input = Cursor::new(Vec::<u8>::new());
     let mut output = Vec::new();
-    Vm::new(&chunk).run_with_input(&mut input, &mut output).expect("run sample");
+    Vm::new(&chunk)
+        .run_with_input(&mut input, &mut output)
+        .expect("run sample");
     assert_eq!(String::from_utf8(output).unwrap().replace('\r', ""), "26\n");
 }
 

@@ -317,3 +317,10 @@ GuiLayoutRefresh()
 
     assert!(chunk.disassemble().is_ok());
 }
+
+#[test]
+fn modern_container_gui_compiles() {
+    let chunk = compile(include_str!("../../examples/modern/containers.bas")).unwrap();
+
+    assert!(chunk.disassemble().is_ok());
+}

@@ -1,19 +1,17 @@
-use super::{ controls::ControlKind, native::GuiRuntime };
+use super::{controls::ControlKind, native::GuiRuntime};
 
-use std::{ cell::RefCell, collections::{ HashMap, VecDeque }, rc::{ Rc, Weak } };
+use std::{
+    cell::RefCell,
+    collections::{HashMap, VecDeque},
+    rc::{Rc, Weak},
+};
 
 use windows_sys::Win32::{
-    Foundation::{ HWND, LPARAM, WPARAM },
+    Foundation::{HWND, LPARAM, WPARAM},
     UI::{
         Controls::{
-            LVIF_STATE,
-            LVIS_SELECTED,
-            LVN_ITEMCHANGED,
-            NMHDR,
-            NMLISTVIEW,
-            TCN_SELCHANGE,
-            TVN_SELCHANGEDA,
-            TVN_SELCHANGEDW,
+            LVIF_STATE, LVIS_SELECTED, LVN_ITEMCHANGED, NMHDR, NMLISTVIEW, TCN_SELCHANGE,
+            TVN_SELCHANGEDA, TVN_SELCHANGEDW,
         },
         WindowsAndMessaging::*,
     },
@@ -32,6 +30,7 @@ pub(crate) enum GuiEventKind {
     ToolbarClick,
     DateChanged,
     ContextMenu,
+    ValueChanged,
 }
 
 impl GuiEventKind {
@@ -49,6 +48,7 @@ impl GuiEventKind {
             "TOOLBARCLICK" => Ok(Self::ToolbarClick),
             "DATECHANGED" => Ok(Self::DateChanged),
             "CONTEXTMENU" => Ok(Self::ContextMenu),
+            "VALUECHANGED" => Ok(Self::ValueChanged),
             _ => Err(format!("Unknown GUI event: {name}")),
         }
     }
@@ -75,6 +75,12 @@ enum RawEvent {
     },
 
     Context(HWND),
+
+    Scroll {
+        child: HWND,
+        request: u16,
+        track: i32,
+    },
 }
 
 #[derive(Default)]
@@ -116,12 +122,13 @@ impl Drop for CaptureGuard {
 
 // Windows Window Procedure에서 호출
 pub(super) fn record_message(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) {
-    if
-        message != WM_COMMAND &&
-        message != WM_DESTROY &&
-        message != WM_TIMER &&
-        message != WM_NOTIFY &&
-        message != WM_CONTEXTMENU
+    if message != WM_COMMAND
+        && message != WM_DESTROY
+        && message != WM_TIMER
+        && message != WM_NOTIFY
+        && message != WM_CONTEXTMENU
+        && message != WM_HSCROLL
+        && message != WM_VSCROLL
     {
         return;
     }
@@ -158,7 +165,16 @@ pub(super) fn record_message(hwnd: HWND, message: u32, wparam: WPARAM, lparam: L
             return;
         }
 
-        let raw = if message == WM_CONTEXTMENU {
+        let raw = if message == WM_HSCROLL || message == WM_VSCROLL {
+            if lparam == 0 {
+                return;
+            }
+            RawEvent::Scroll {
+                child: lparam as HWND,
+                request: (wparam & 0xffff) as u16,
+                track: ((wparam >> 16) & 0xffff) as i32,
+            }
+        } else if message == WM_CONTEXTMENU {
             RawEvent::Context(wparam as HWND)
         } else if message == WM_NOTIFY {
             if lparam == 0 {
@@ -181,9 +197,7 @@ pub(super) fn record_message(hwnd: HWND, message: u32, wparam: WPARAM, lparam: L
                     return;
                 }
 
-                if
-                    ((notification.uOldState ^ notification.uNewState) & (LVIS_SELECTED as u32)) ==
-                    0
+                if ((notification.uOldState ^ notification.uNewState) & (LVIS_SELECTED as u32)) == 0
                 {
                     return;
                 }
@@ -235,14 +249,16 @@ impl GuiRuntime {
         self.events = EventQueue::default();
 
         WINDOWS.with(|windows| {
-            windows.borrow_mut().insert(hwnd, Rc::downgrade(&self.events));
+            windows
+                .borrow_mut()
+                .insert(hwnd, Rc::downgrade(&self.events));
         });
     }
 
     pub(crate) fn validate_gui_event(
         &mut self,
         id: u16,
-        event: GuiEventKind
+        event: GuiEventKind,
     ) -> Result<(), String> {
         if !self.is_open() {
             return Err("GUI window is not open".into());
@@ -250,12 +266,10 @@ impl GuiRuntime {
 
         // 0번은 Form 자체의 이벤트
         if id == 0 {
-            return if
-                matches!(
-                    event,
-                    GuiEventKind::FormClosed | GuiEventKind::FormResized | GuiEventKind::ContextMenu
-                )
-            {
+            return if matches!(
+                event,
+                GuiEventKind::FormClosed | GuiEventKind::FormResized | GuiEventKind::ContextMenu
+            ) {
                 Ok(())
             } else {
                 Err("Invalid Form event".into())
@@ -309,7 +323,11 @@ impl GuiRuntime {
                 (ControlKind::TabControl, GuiEventKind::SelectionChanged) |
                 (ControlKind::MultiLineTextBox, GuiEventKind::TextChanged) |
                 (ControlKind::PasswordBox, GuiEventKind::TextChanged) |
-                (ControlKind::DatePicker, GuiEventKind::DateChanged)
+                (ControlKind::DatePicker, GuiEventKind::DateChanged) |
+                // 신규 이벤트
+                (ControlKind::RichTextBox, GuiEventKind::TextChanged) |
+                (ControlKind::HScrollBar, GuiEventKind::ValueChanged) |
+                (ControlKind::VScrollBar, GuiEventKind::ValueChanged)
         );
 
         if !valid {
@@ -328,7 +346,11 @@ impl GuiRuntime {
                     return Some((0, GuiEventKind::FormClosed));
                 }
 
-                RawEvent::Command { id, notification, child } => {
+                RawEvent::Command {
+                    id,
+                    notification,
+                    child,
+                } => {
                     if notification == (BN_CLICKED as u16) {
                         if let Some(toolbar) = self.extra_controls.toolbar_buttons.get(&id) {
                             if self.controls.get(toolbar).is_some_and(|c| c.hwnd == child) {
@@ -351,9 +373,12 @@ impl GuiRuntime {
                             GuiEventKind::Click
                         }
 
-                        | ControlKind::TextBox
+                        ControlKind::TextBox
+                        | ControlKind::RichTextBox
                         | ControlKind::MultiLineTextBox
-                        | ControlKind::PasswordBox if notification == (EN_CHANGE as u16) => {
+                        | ControlKind::PasswordBox
+                            if notification == (EN_CHANGE as u16) =>
+                        {
                             GuiEventKind::TextChanged
                         }
 
@@ -406,9 +431,8 @@ impl GuiRuntime {
                         continue;
                     }
 
-                    if
-                        control.kind == ControlKind::DatePicker &&
-                        code == (windows_sys::Win32::UI::Controls::DTN_DATETIMECHANGE as u32)
+                    if control.kind == ControlKind::DatePicker
+                        && code == (windows_sys::Win32::UI::Controls::DTN_DATETIMECHANGE as u32)
                     {
                         return Some((id, GuiEventKind::DateChanged));
                     }
@@ -450,6 +474,16 @@ impl GuiRuntime {
                         return Some((id, GuiEventKind::ContextMenu));
                     }
                 }
+
+                RawEvent::Scroll {
+                    child,
+                    request,
+                    track,
+                } => {
+                    if let Some(id) = self.handle_scroll(child, request, track) {
+                        return Some((id, GuiEventKind::ValueChanged));
+                    }
+                }
             }
         }
     }
@@ -470,7 +504,11 @@ impl GuiRuntime {
         }
 
         // 같은 Resize 이벤트 중복 등록 방지
-        if queue.pending.iter().any(|event| matches!(event, RawEvent::Resized)) {
+        if queue
+            .pending
+            .iter()
+            .any(|event| matches!(event, RawEvent::Resized))
+        {
             return;
         }
 
@@ -479,5 +517,21 @@ impl GuiRuntime {
         }
 
         queue.pending.push_back(RawEvent::Resized);
+    }
+
+    pub(super) fn forget_control_events(&self, handles: &[HWND], commands: &[u16]) {
+        self.events
+            .borrow_mut()
+            .pending
+            .retain(|event| match event {
+                RawEvent::Command { child, .. }
+                | RawEvent::Notify { child, .. }
+                | RawEvent::Scroll { child, .. }
+                | RawEvent::Context(child) => !handles.contains(child),
+
+                RawEvent::Menu(id) => !commands.contains(id),
+
+                _ => true,
+            });
     }
 }

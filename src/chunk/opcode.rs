@@ -342,4 +342,23 @@ define_opcodes! {
     GuiWindowModal       = 271 => false,
     GuiWindowEndModal    = 272 => false,
     GuiWindowModalResult = 273 => false,
+
+    // Container
+    GuiAddChild         = 274 => false,
+    GuiRemoveControl    = 275 => false,
+    GuiControlExists    = 276 => false,
+    GuiControlParent    = 277 => false,
+
+    // ScrollBar
+    GuiScrollRange      = 278 => false,
+    GuiScrollSet        = 279 => false,
+    GuiScrollGet        = 280 => false,
+
+    // Text Editor
+    GuiEditSelect       = 281 => false,
+    GuiEditAction       = 282 => false,
+
+    // RichTextBox
+    GuiRichFormat       = 283 => false,
+    GuiRichBackColor    = 284 => false,
 }

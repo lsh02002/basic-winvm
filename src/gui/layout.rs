@@ -151,7 +151,7 @@ impl GuiRuntime {
     pub(crate) fn control_bounds(&mut self, id: u16) -> Result<Bounds, String> {
         let control = self.get_control(id)?;
 
-        let parent = self.hwnd.ok_or("Missing window")?;
+        let parent = self.container_hwnd(control.parent)?;
 
         let mut rect: RECT = unsafe { zeroed() };
 
@@ -231,10 +231,10 @@ impl GuiRuntime {
     // Anchor 설정
     pub(crate) fn set_anchor(&mut self, id: u16, name: &str) -> Result<(), String> {
         let flags = parse_anchor(name)?;
-
         let base = self.control_bounds(id)?;
 
-        let parent = self.client_size()?;
+        let parent_id = self.get_control(id)?.parent;
+        let parent = self.container_size(parent_id)?;
 
         self.layout.rules.insert(
             id,
@@ -273,9 +273,15 @@ impl GuiRuntime {
         let r = self.control_bounds(id)?;
 
         // Fill은 창마다 하나만 허용
+        let parent_id = self.get_control(id)?.parent;
+
         if side == Dock::Fill
             && self.layout.rules.iter().any(|(&other, rule)| {
                 other != id
+                    && self
+                        .controls
+                        .get(&other)
+                        .is_some_and(|c| c.parent == parent_id)
                     && matches!(
                         rule,
                         Rule::Dock {
@@ -285,7 +291,7 @@ impl GuiRuntime {
                     )
             })
         {
-            return Err("Only one Fill control per form".into());
+            return Err("Only one Fill control per container".into());
         }
 
         let extent = if matches!(side, Dock::Left | Dock::Right) {
@@ -309,62 +315,7 @@ impl GuiRuntime {
             return Ok(());
         }
 
-        let rules: Vec<_> = self
-            .layout
-            .rules
-            .iter()
-            .map(|(&id, &rule)| (id, rule))
-            .collect();
-
-        let mut space = Bounds { x: 0, y: 0, w, h };
-
-        let mut fill = None;
-
-        for (id, rule) in rules {
-            match rule {
-                Rule::Dock {
-                    side: Dock::Fill, ..
-                } => {
-                    fill = Some(id);
-                }
-
-                Rule::Dock { side, extent } => {
-                    let r = dock_bounds(&mut space, side, extent);
-
-                    self.place(id, r)?;
-                }
-
-                Rule::Anchor {
-                    base,
-                    parent,
-                    flags,
-                } => {
-                    let (x, cw) = anchor_axis(
-                        base.x,
-                        base.w,
-                        w - parent.0,
-                        (flags & LEFT) != 0,
-                        (flags & RIGHT) != 0,
-                    );
-
-                    let (y, ch) = anchor_axis(
-                        base.y,
-                        base.h,
-                        h - parent.1,
-                        (flags & TOP) != 0,
-                        (flags & BOTTOM) != 0,
-                    );
-
-                    self.place(id, Bounds { x, y, w: cw, h: ch })?;
-                }
-            }
-        }
-
-        if let Some(id) = fill {
-            self.place(id, space)?;
-        }
-
-        Ok(())
+        self.layout_container(0)
     }
 
     // Form 크기 변경 감지
@@ -441,5 +392,99 @@ impl GuiRuntime {
         }
 
         Ok((unsafe { GetFocus() }) == hwnd)
+    }
+
+    pub(super) fn forget_layout(&mut self, id: u16) {
+        self.layout.rules.remove(&id);
+    }
+
+    fn layout_container(&mut self, parent_id: u16) -> Result<(), String> {
+        let (w, h) = self.container_size(parent_id)?;
+
+        let rules: Vec<_> = self
+            .layout
+            .rules
+            .iter()
+            .filter(|(id, _)| {
+                self.controls
+                    .get(*id)
+                    .is_some_and(|c| c.parent == parent_id)
+            })
+            .map(|(&id, &rule)| (id, rule))
+            .collect();
+
+        let mut space =
+            if parent_id != 0 && self.get_control(parent_id)?.kind == ControlKind::GroupBox {
+                Bounds {
+                    x: 8,
+                    y: 22,
+                    w: (w - 16).max(0),
+                    h: (h - 30).max(0),
+                }
+            } else {
+                Bounds { x: 0, y: 0, w, h }
+            };
+
+        let mut fill = None;
+
+        for (id, rule) in rules {
+            match rule {
+                Rule::Dock {
+                    side: Dock::Fill, ..
+                } => {
+                    fill = Some(id);
+                }
+
+                Rule::Dock { side, extent } => {
+                    let r = dock_bounds(&mut space, side, extent);
+
+                    self.place(id, r)?;
+                }
+
+                Rule::Anchor {
+                    base,
+                    parent,
+                    flags,
+                } => {
+                    let (x, cw) = anchor_axis(
+                        base.x,
+                        base.w,
+                        w - parent.0,
+                        (flags & LEFT) != 0,
+                        (flags & RIGHT) != 0,
+                    );
+
+                    let (y, ch) = anchor_axis(
+                        base.y,
+                        base.h,
+                        h - parent.1,
+                        (flags & TOP) != 0,
+                        (flags & BOTTOM) != 0,
+                    );
+
+                    self.place(id, Bounds { x, y, w: cw, h: ch })?;
+                }
+            }
+        }
+
+        if let Some(id) = fill {
+            self.place(id, space)?;
+        }
+
+        let children: Vec<_> = self
+            .controls
+            .iter()
+            .filter(|(_, c)| {
+                c.parent == parent_id
+                    && matches!(c.kind, ControlKind::Panel | ControlKind::GroupBox)
+            })
+            .map(|(&id, _)| id)
+            .collect();
+
+        for child in children {
+            self.layout_container(child)?;
+        }
+
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-use super::{ Compiler, Op, Token };
+use super::{Compiler, Op, Token};
 
 pub(super) fn statement_spec(name: &str) -> Option<(Op, usize)> {
     Some(match name {
@@ -34,6 +34,18 @@ pub(super) fn statement_spec(name: &str) -> Option<(Op, usize)> {
 
         "GUIWINDOWMODAL" => (Op::GuiWindowModal, 2),
         "GUIWINDOWENDMODAL" => (Op::GuiWindowEndModal, 2),
+
+        "GUIADDCHILD" => (Op::GuiAddChild, 8),
+        "GUIREMOVECONTROL" => (Op::GuiRemoveControl, 1),
+
+        "GUISCROLLRANGE" => (Op::GuiScrollRange, 3),
+        "GUISCROLLSET" => (Op::GuiScrollSet, 2),
+
+        "GUIEDITSELECT" => (Op::GuiEditSelect, 3),
+        "GUIEDITACTION" => (Op::GuiEditAction, 2),
+
+        "GUIRICHFORMAT" => (Op::GuiRichFormat, 7),
+        "GUIRICHBACKCOLOR" => (Op::GuiRichBackColor, 2),
 
         _ => {
             return None;
@@ -74,6 +86,10 @@ pub(super) fn expression_spec(name: &str) -> Option<(Op, usize)> {
         "GUIDATEGET" => (Op::GuiDateGet, 1),
         "GUICONTEXTSHOW" => (Op::GuiContextShow, 1),
         "GUIWINDOWMODALRESULT" => (Op::GuiWindowModalResult, 1),
+
+        "GUICONTROLEXISTS" => (Op::GuiControlExists, 1),
+        "GUICONTROLPARENT" => (Op::GuiControlParent, 1),
+        "GUISCROLLGET" => (Op::GuiScrollGet, 1),
 
         _ => {
             return None;

@@ -1,14 +1,15 @@
-use super::{ controls::ControlKind, native::GuiRuntime };
+use super::{controls::ControlKind, native::GuiRuntime};
 
-use std::{ collections::{ HashMap, HashSet }, io, mem::size_of, ptr::null_mut };
+use std::{
+    collections::{HashMap, HashSet},
+    io,
+    mem::size_of,
+    ptr::null_mut,
+};
 
 use windows_sys::Win32::UI::{
     Controls::{
-        InitCommonControlsEx,
-        ICC_PROGRESS_CLASS,
-        INITCOMMONCONTROLSEX,
-        PBM_GETPOS,
-        PBM_SETPOS,
+        InitCommonControlsEx, ICC_PROGRESS_CLASS, INITCOMMONCONTROLSEX, PBM_GETPOS, PBM_SETPOS,
         PBM_SETRANGE32,
     },
     WindowsAndMessaging::*,
@@ -92,9 +93,8 @@ impl GuiRuntime {
             return Err("GUI window is not open".into());
         }
 
-        if
-            self.extra.menu_ids.contains(&id) ||
-            self.extra_controls.toolbar_buttons.contains_key(&id)
+        if self.extra.menu_ids.contains(&id)
+            || self.extra_controls.toolbar_buttons.contains_key(&id)
         {
             return Err(format!("Duplicate menu ID: {id}"));
         }
@@ -222,7 +222,7 @@ impl GuiRuntime {
         &mut self,
         title: &str,
         text: &str,
-        mode: &str
+        mode: &str,
     ) -> Result<i32, String> {
         let title = wide(title)?;
         let text = wide(text)?;
@@ -241,7 +241,11 @@ impl GuiRuntime {
             }
         };
 
-        let hwnd = if self.is_open() { self.hwnd.unwrap_or(null_mut()) } else { null_mut() };
+        let hwnd = if self.is_open() {
+            self.hwnd.unwrap_or(null_mut())
+        } else {
+            null_mut()
+        };
 
         let result = unsafe { MessageBoxW(hwnd, text.as_ptr(), title.as_ptr(), flags) };
 

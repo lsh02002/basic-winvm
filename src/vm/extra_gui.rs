@@ -1,4 +1,4 @@
-use super::{ Op, Vm, VmStatus };
+use super::{Op, Vm, VmStatus};
 
 #[cfg(windows)]
 use super::Value;
@@ -26,9 +26,10 @@ impl Vm {
     // Modal 창 상태 동기화
     #[cfg(windows)]
     pub(super) fn sync_modal_windows(&mut self) -> Result<(), String> {
-        let links: Vec<_> = self.modal_links
+        let links: Vec<_> = self
+            .modal_links
             .iter()
-            .map(|(&child, &owner)| { (child, owner) })
+            .map(|(&child, &owner)| (child, owner))
             .collect();
 
         for (child, owner) in links {
@@ -62,18 +63,17 @@ impl Vm {
     fn start_modal(&mut self, child: u16, owner: u16) -> Result<(), String> {
         self.sync_modal_windows()?;
 
-        if
-            child == owner ||
-            self.modal_links
+        if child == owner
+            || self
+                .modal_links
                 .iter()
-                .any(|(&c, &o)| { c == child || o == owner || c == owner || o == child })
+                .any(|(&c, &o)| c == child || o == owner || c == owner || o == child)
         {
             return Err("Nested or duplicate modal forms are not supported".into());
         }
 
-        if
-            !self.gui_window_mut(child)?.form_enabled()? ||
-            !self.gui_window_mut(owner)?.form_enabled()?
+        if !self.gui_window_mut(child)?.form_enabled()?
+            || !self.gui_window_mut(owner)?.form_enabled()?
         {
             return Err("Modal forms must be enabled".into());
         }
