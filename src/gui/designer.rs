@@ -1,18 +1,13 @@
-use super::{controls::ControlKind, gui_events::GuiEventKind, native::GuiRuntime};
+use super::{ controls::ControlKind, gui_events::GuiEventKind, native::GuiRuntime };
 
-use std::{
-    cell::RefCell,
-    collections::HashMap,
-    mem::zeroed,
-    ptr::{null, null_mut},
-};
+use std::{ cell::RefCell, collections::HashMap, mem::zeroed, ptr::{ null, null_mut } };
 
 use windows_sys::Win32::{
-    Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM},
+    Foundation::{ HWND, LPARAM, LRESULT, RECT, WPARAM },
     Graphics::Gdi::*,
     UI::{
-        Input::KeyboardAndMouse::{GetCapture, ReleaseCapture, SetCapture, SetFocus},
-        Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
+        Input::KeyboardAndMouse::{ GetCapture, ReleaseCapture, SetCapture, SetFocus },
+        Shell::{ DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass },
         WindowsAndMessaging::*,
     },
 };
@@ -58,16 +53,17 @@ fn color(rgb: u32) -> u32 {
 
 pub(super) fn attach_surface(hwnd: HWND, splitter: bool) -> Result<(), String> {
     SURFACES.with(|s| {
-        s.borrow_mut().insert(
-            hwnd,
-            Surface {
-                background: if splitter { 0xb0b0b0 } else { 0xffffff },
-
-                commands: Vec::new(),
-                splitter,
-                horizontal: true,
+        s.borrow_mut().insert(hwnd, Surface {
+            background: if splitter {
+                0xb0b0b0
+            } else {
+                0xffffff
             },
-        );
+
+            commands: Vec::new(),
+            splitter,
+            horizontal: true,
+        });
     });
 
     let result = unsafe { SetWindowSubclass(hwnd, Some(surface_proc), 2, 0) };
@@ -94,7 +90,7 @@ unsafe extern "system" fn surface_proc(
     wp: WPARAM,
     lp: LPARAM,
     uid: usize,
-    _: usize,
+    _: usize
 ) -> LRESULT {
     match msg {
         WM_PAINT => {
@@ -136,8 +132,11 @@ unsafe extern "system" fn surface_proc(
 
             if let Some(horizontal) = direction {
                 unsafe {
-                    let cursor =
-                        LoadCursorW(null_mut(), if horizontal { IDC_SIZEWE } else { IDC_SIZENS });
+                    let cursor = LoadCursorW(null_mut(), if horizontal {
+                        IDC_SIZEWE
+                    } else {
+                        IDC_SIZENS
+                    });
 
                     SetCursor(cursor);
                 }
@@ -167,9 +166,9 @@ fn paint(hwnd: HWND) {
     unsafe {
         let mut ps: PAINTSTRUCT = zeroed();
 
-        let dc = BeginPaint(hwnd, &mut ps);
+        let window_dc = BeginPaint(hwnd, &mut ps);
 
-        if dc.is_null() {
+        if window_dc.is_null() {
             return;
         }
 
@@ -177,13 +176,32 @@ fn paint(hwnd: HWND) {
 
         GetClientRect(hwnd, &mut r);
 
-        let font = SendMessageW(hwnd, WM_GETFONT, 0, 0) as HFONT;
+        let w = r.right - r.left;
+        let h = r.bottom - r.top;
 
-        let old_font = if font.is_null() {
+        if w <= 0 || h <= 0 {
+            EndPaint(hwnd, &ps);
+            return;
+        }
+
+        // 메모리 DC 및 Bitmap 생성
+        let mem_dc = if w <= 8192 && h <= 8192 && (w as i64) * (h as i64) <= 16_777_216 {
+            CreateCompatibleDC(window_dc)
+        } else {
+            null_mut()
+        };
+
+        let bitmap = if mem_dc.is_null() {
             null_mut()
         } else {
-            SelectObject(dc, font)
+            CreateCompatibleBitmap(window_dc, w, h)
         };
+
+        let old_bitmap = if bitmap.is_null() { null_mut() } else { SelectObject(mem_dc, bitmap) };
+        let buffered = !old_bitmap.is_null() && (old_bitmap as isize) != -1;
+        let dc = if buffered { mem_dc } else { window_dc };
+        let font = SendMessageW(hwnd, WM_GETFONT, 0, 0) as HFONT;
+        let old_font = if font.is_null() { null_mut() } else { SelectObject(dc, font) };
 
         SURFACES.with(|surfaces| {
             let surfaces = surfaces.borrow();
@@ -264,6 +282,21 @@ fn paint(hwnd: HWND) {
 
         if !old_font.is_null() {
             SelectObject(dc, old_font);
+        }
+
+        // 메모리에서 완성한 화면을 한 번에 출력
+        if buffered {
+            BitBlt(window_dc, 0, 0, w, h, mem_dc, 0, 0, SRCCOPY);
+            SelectObject(mem_dc, old_bitmap);
+        }
+
+        // GDI 리소스 정리
+        if !bitmap.is_null() {
+            DeleteObject(bitmap);
+        }
+
+        if !mem_dc.is_null() {
+            DeleteDC(mem_dc);
         }
 
         EndPaint(hwnd, &ps);
@@ -361,7 +394,7 @@ impl GuiRuntime {
         x2: i32,
         y2: i32,
         c: u32,
-        w: i32,
+        w: i32
     ) -> Result<(), String> {
         self.draw(id, Draw::Line(x, y, x2, y2, c, w))
     }
@@ -375,7 +408,7 @@ impl GuiRuntime {
         h: i32,
         c: u32,
         filled: bool,
-        ellipse: bool,
+        ellipse: bool
     ) -> Result<(), String> {
         self.draw(id, Draw::Shape(x, y, w, h, c, filled, ellipse))
     }
@@ -386,7 +419,7 @@ impl GuiRuntime {
         x: i32,
         y: i32,
         text: &str,
-        c: u32,
+        c: u32
     ) -> Result<(), String> {
         let v: Vec<_> = text.encode_utf16().collect();
 
@@ -403,15 +436,16 @@ impl GuiRuntime {
         id: u16,
         target: u16,
         min: i32,
-        max: i32,
+        max: i32
     ) -> Result<(), String> {
         let splitter = self.get_control(id)?;
         let control = self.get_control(target)?;
 
-        if splitter.kind != ControlKind::Splitter
-            || splitter.parent != control.parent
-            || target >= id
-            || min > max
+        if
+            splitter.kind != ControlKind::Splitter ||
+            splitter.parent != control.parent ||
+            target >= id ||
+            min > max
         {
             return Err("Splitter and target must share parent; target ID must be lower".into());
         }
@@ -424,15 +458,12 @@ impl GuiRuntime {
             return Err("Splitter and target must dock on same side".into());
         }
 
-        self.designer.splits.insert(
-            id,
-            Split {
-                target,
-                min,
-                max,
-                drag: None,
-            },
-        );
+        self.designer.splits.insert(id, Split {
+            target,
+            min,
+            max,
+            drag: None,
+        });
 
         SURFACES.with(|s| {
             if let Some(s) = s.borrow_mut().get_mut(&splitter.hwnd) {
@@ -489,9 +520,7 @@ impl GuiRuntime {
     pub(super) fn forget_designer_control(&mut self, id: u16) {
         self.designer.fonts.remove(&id);
 
-        self.designer
-            .splits
-            .retain(|&key, s| key != id && s.target != id);
+        self.designer.splits.retain(|&key, s| key != id && s.target != id);
     }
 
     // Control 글꼴 변경
@@ -502,7 +531,7 @@ impl GuiRuntime {
         size: i32,
         bold: bool,
         italic: bool,
-        underline: bool,
+        underline: bool
     ) -> Result<(), String> {
         let hwnd = self.get_control(id)?.hwnd;
 
@@ -532,7 +561,11 @@ impl GuiRuntime {
                 0,
                 0,
                 0,
-                if bold { 700 } else { 400 },
+                if bold {
+                    700
+                } else {
+                    400
+                },
                 italic as u32,
                 underline as u32,
                 0,
@@ -541,7 +574,7 @@ impl GuiRuntime {
                 0,
                 0,
                 0,
-                name.as_ptr(),
+                name.as_ptr()
             );
 
             if font.is_null() {
