@@ -1,4 +1,4 @@
-use super::{Compiler, Op, Token};
+use super::{ Compiler, Op, Token };
 
 pub(super) fn statement_spec(name: &str) -> Option<(Op, usize)> {
     Some(match name {
@@ -15,6 +15,25 @@ pub(super) fn statement_spec(name: &str) -> Option<(Op, usize)> {
         "GUICONTROLSETENABLED" => (Op::GuiControlSetEnabled, 2),
         "GUICONTROLSETVISIBLE" => (Op::GuiControlSetVisible, 2),
         "GUILAYOUTREFRESH" => (Op::GuiLayoutRefresh, 0),
+
+        "GUITOOLBARADDBUTTON" => (Op::GuiToolbarAddButton, 3),
+
+        "GUITOOLBARSETENABLED" => (Op::GuiToolbarSetEnabled, 3),
+
+        "GUISTATUSPARTS" => (Op::GuiStatusParts, 2),
+        "GUISTATUSSETTEXT" => (Op::GuiStatusSetText, 3),
+
+        "GUIDATESET" => (Op::GuiDateSet, 2),
+        "GUIDATESETFORMAT" => (Op::GuiDateSetFormat, 2),
+
+        "GUICONTEXTADDITEM" => (Op::GuiContextAddItem, 3),
+        "GUICONTEXTCLEAR" => (Op::GuiContextClear, 1),
+
+        "GUIIMAGELOAD" => (Op::GuiImageLoad, 2),
+        "GUIIMAGECLEAR" => (Op::GuiImageClear, 1),
+
+        "GUIWINDOWMODAL" => (Op::GuiWindowModal, 2),
+        "GUIWINDOWENDMODAL" => (Op::GuiWindowEndModal, 2),
 
         _ => {
             return None;
@@ -50,6 +69,11 @@ pub(super) fn expression_spec(name: &str) -> Option<(Op, usize)> {
         "TASKISDONE" => (Op::TaskIsDone, 1),
         "TASKHASFAILED" => (Op::TaskHasFailed, 1),
         "TASKSTATUS" => (Op::TaskStatus, 1),
+
+        "GUISTATUSGETTEXT" => (Op::GuiStatusGetText, 2),
+        "GUIDATEGET" => (Op::GuiDateGet, 1),
+        "GUICONTEXTSHOW" => (Op::GuiContextShow, 1),
+        "GUIWINDOWMODALRESULT" => (Op::GuiWindowModalResult, 1),
 
         _ => {
             return None;

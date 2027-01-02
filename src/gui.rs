@@ -1,4 +1,7 @@
 #[cfg(windows)]
+mod extra_controls;
+
+#[cfg(windows)]
 mod layout;
 
 #[cfg(windows)]
@@ -24,16 +27,11 @@ mod controls;
 
 #[cfg(windows)]
 mod native {
-    use std::{
-        io,
-        mem::zeroed,
-        ptr::{null, null_mut},
-        sync::OnceLock,
-    };
+    use std::{ io, mem::zeroed, ptr::{ null, null_mut }, sync::OnceLock };
 
     use windows_sys::Win32::{
-        Foundation::{HWND, LPARAM, LRESULT, WPARAM},
-        Graphics::Gdi::{GetSysColorBrush, COLOR_WINDOW},
+        Foundation::{ HWND, LPARAM, LRESULT, WPARAM },
+        Graphics::Gdi::{ GetSysColorBrush, COLOR_WINDOW },
         System::LibraryLoader::GetModuleHandleW,
         UI::WindowsAndMessaging::*,
     };
@@ -50,6 +48,7 @@ mod native {
         pub(super) extra: super::extended::ExtraState,
         pub(super) advanced: super::advanced::AdvancedState,
         pub(super) layout: super::layout::LayoutState,
+        pub(super) extra_controls: super::extra_controls::ExtraControls,
     }
 
     fn wide(text: &str) -> Vec<u16> {
@@ -64,7 +63,7 @@ mod native {
         hwnd: HWND,
         message: u32,
         wparam: WPARAM,
-        lparam: LPARAM,
+        lparam: LPARAM
     ) -> LRESULT {
         super::gui_events::record_message(hwnd, message, wparam, lparam);
 
@@ -72,33 +71,31 @@ mod native {
     }
 
     fn register_window_class() -> Result<(), String> {
-        WINDOW_CLASS
-            .get_or_init(|| unsafe {
-                let instance = GetModuleHandleW(null());
+        WINDOW_CLASS.get_or_init(|| unsafe {
+            let instance = GetModuleHandleW(null());
 
-                if instance.is_null() {
-                    return Err(os_error());
-                }
+            if instance.is_null() {
+                return Err(os_error());
+            }
 
-                let class_name = wide(CLASS_NAME);
+            let class_name = wide(CLASS_NAME);
 
-                let mut wc: WNDCLASSW = zeroed();
+            let mut wc: WNDCLASSW = zeroed();
 
-                wc.hInstance = instance;
-                wc.lpfnWndProc = Some(window_proc);
-                wc.lpszClassName = class_name.as_ptr();
+            wc.hInstance = instance;
+            wc.lpfnWndProc = Some(window_proc);
+            wc.lpszClassName = class_name.as_ptr();
 
-                wc.hCursor = LoadCursorW(null_mut(), IDC_ARROW);
+            wc.hCursor = LoadCursorW(null_mut(), IDC_ARROW);
 
-                wc.hbrBackground = GetSysColorBrush(COLOR_WINDOW);
+            wc.hbrBackground = GetSysColorBrush(COLOR_WINDOW);
 
-                if RegisterClassW(&wc) == 0 {
-                    return Err(os_error());
-                }
+            if RegisterClassW(&wc) == 0 {
+                return Err(os_error());
+            }
 
-                Ok(())
-            })
-            .clone()
+            Ok(())
+        }).clone()
     }
 
     impl GuiRuntime {
@@ -135,7 +132,7 @@ mod native {
                     null_mut(),
                     null_mut(),
                     instance,
-                    null(),
+                    null()
                 );
 
                 if hwnd.is_null() {
@@ -167,6 +164,7 @@ mod native {
             self.extra = Default::default();
             self.advanced = Default::default();
             self.layout = Default::default();
+            self.extra_controls = Default::default();
 
             false
         }
@@ -185,6 +183,7 @@ mod native {
             self.extra = Default::default();
             self.advanced = Default::default();
             self.layout = Default::default();
+            self.extra_controls = Default::default();
 
             Ok(())
         }
@@ -287,7 +286,7 @@ mod native {
             &mut self,
             _title: &str,
             _width: i32,
-            _height: i32,
+            _height: i32
         ) -> Result<(), String> {
             Err("Windows GUI is only available on Windows".into())
         }

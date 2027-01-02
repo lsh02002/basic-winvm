@@ -314,4 +314,32 @@ define_opcodes! {
     // Extended Opcode
     Nop     = 256 => false,
     PushInt = 257 => true,
+
+    // Toolbar
+    GuiToolbarAddButton  = 258 => false,
+    GuiToolbarSetEnabled = 259 => false,
+
+    // StatusBar
+    GuiStatusParts       = 260 => false,
+    GuiStatusSetText     = 261 => false,
+    GuiStatusGetText     = 262 => false,
+
+    // DatePicker
+    GuiDateSet           = 263 => false,
+    GuiDateGet           = 264 => false,
+    GuiDateSetFormat     = 265 => false,
+
+    // ContextMenu
+    GuiContextAddItem    = 266 => false,
+    GuiContextShow       = 267 => false,
+    GuiContextClear      = 268 => false,
+
+    // ImageBox
+    GuiImageLoad         = 269 => false,
+    GuiImageClear        = 270 => false,
+
+    // Modal Form
+    GuiWindowModal       = 271 => false,
+    GuiWindowEndModal    = 272 => false,
+    GuiWindowModalResult = 273 => false,
 }

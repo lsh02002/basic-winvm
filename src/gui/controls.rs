@@ -1,13 +1,15 @@
 use super::native::GuiRuntime;
 
-use std::{io, ptr::null};
+use std::{ io, ptr::null };
 
 use windows_sys::Win32::{
     Foundation::HWND,
-    Graphics::Gdi::{GetStockObject, DEFAULT_GUI_FONT},
+    Graphics::Gdi::{ GetStockObject, DEFAULT_GUI_FONT },
     System::LibraryLoader::GetModuleHandleW,
     UI::WindowsAndMessaging::*,
 };
+
+use windows_sys::Win32::System::SystemServices::{ SS_BITMAP, SS_CENTERIMAGE };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum ControlKind {
@@ -25,6 +27,13 @@ pub(super) enum ControlKind {
     DataGrid,
     TreeView,
     TabControl,
+
+    ToolBar,
+    StatusBar,
+    DatePicker,
+    ImageBox,
+    MultiLineTextBox,
+    PasswordBox,
 }
 
 impl ControlKind {
@@ -42,6 +51,13 @@ impl ControlKind {
             "DATAGRID" => Ok(Self::DataGrid),
             "TREEVIEW" => Ok(Self::TreeView),
             "TABCONTROL" => Ok(Self::TabControl),
+
+            "TOOLBAR" => Ok(Self::ToolBar),
+            "STATUSBAR" => Ok(Self::StatusBar),
+            "DATEPICKER" => Ok(Self::DatePicker),
+            "IMAGEBOX" => Ok(Self::ImageBox),
+            "MULTILINETEXTBOX" => Ok(Self::MultiLineTextBox),
+            "PASSWORDBOX" => Ok(Self::PasswordBox),
 
             _ => Err(format!("Unknown control type: {name}")),
         }
@@ -75,7 +91,7 @@ impl GuiRuntime {
         x: i32,
         y: i32,
         width: i32,
-        height: i32,
+        height: i32
     ) -> Result<(), String> {
         if !self.is_open() {
             return Err("GUI window is not open".into());
@@ -102,22 +118,15 @@ impl GuiRuntime {
 
             ControlKind::ComboBox => ("COMBOBOX", base | WS_VSCROLL | (CBS_DROPDOWNLIST as u32)),
 
-            ControlKind::ListBox => (
-                "LISTBOX",
-                base | WS_BORDER | WS_VSCROLL | (LBS_NOTIFY as u32),
-            ),
+            ControlKind::ListBox =>
+                ("LISTBOX", base | WS_BORDER | WS_VSCROLL | (LBS_NOTIFY as u32)),
 
             ControlKind::RadioButton => {
-                let first_radio = !self
-                    .controls
+                let first_radio = !self.controls
                     .values()
                     .any(|control| control.kind == ControlKind::RadioButton);
 
-                let group_style = if first_radio {
-                    WS_GROUP | WS_TABSTOP
-                } else {
-                    0
-                };
+                let group_style = if first_radio { WS_GROUP | WS_TABSTOP } else { 0 };
 
                 ("BUTTON", base | (BS_AUTORADIOBUTTON as u32) | group_style)
             }
@@ -135,10 +144,11 @@ impl GuiRuntime {
 
                 (
                     "SysListView32",
-                    base | WS_BORDER
-                        | WS_CLIPSIBLINGS
-                        | (windows_sys::Win32::UI::Controls::LVS_REPORT as u32)
-                        | (windows_sys::Win32::UI::Controls::LVS_SINGLESEL as u32),
+                    base |
+                        WS_BORDER |
+                        WS_CLIPSIBLINGS |
+                        (windows_sys::Win32::UI::Controls::LVS_REPORT as u32) |
+                        (windows_sys::Win32::UI::Controls::LVS_SINGLESEL as u32),
                 )
             }
 
@@ -147,10 +157,11 @@ impl GuiRuntime {
 
                 (
                     "SysTreeView32",
-                    base | WS_BORDER
-                        | (windows_sys::Win32::UI::Controls::TVS_HASLINES as u32)
-                        | (windows_sys::Win32::UI::Controls::TVS_HASBUTTONS as u32)
-                        | (windows_sys::Win32::UI::Controls::TVS_LINESATROOT as u32),
+                    base |
+                        WS_BORDER |
+                        (windows_sys::Win32::UI::Controls::TVS_HASLINES as u32) |
+                        (windows_sys::Win32::UI::Controls::TVS_HASBUTTONS as u32) |
+                        (windows_sys::Win32::UI::Controls::TVS_LINESATROOT as u32),
                 )
             }
 
@@ -158,6 +169,59 @@ impl GuiRuntime {
                 super::advanced::init_advanced()?;
 
                 ("SysTabControl32", base | WS_CLIPSIBLINGS)
+            }
+
+            ControlKind::ToolBar => {
+                use windows_sys::Win32::UI::Controls::*;
+
+                super::extra_controls::init_extra_controls()?;
+
+                (
+                    "ToolbarWindow32",
+                    base |
+                        (CCS_NORESIZE as u32) |
+                        (CCS_NOPARENTALIGN as u32) |
+                        (TBSTYLE_FLAT as u32) |
+                        (TBSTYLE_LIST as u32),
+                )
+            }
+
+            ControlKind::StatusBar => {
+                use windows_sys::Win32::UI::Controls::*;
+
+                super::extra_controls::init_extra_controls()?;
+
+                ("msctls_statusbar32", base | (CCS_NORESIZE as u32) | (CCS_NOPARENTALIGN as u32))
+            }
+
+            ControlKind::DatePicker => {
+                super::extra_controls::init_extra_controls()?;
+
+                ("SysDateTimePick32", base | WS_TABSTOP)
+            }
+
+            ControlKind::ImageBox => {
+                ("STATIC", base | (SS_BITMAP as u32) | (SS_CENTERIMAGE as u32))
+            }
+
+            ControlKind::MultiLineTextBox => {
+                (
+                    "EDIT",
+                    base |
+                        WS_BORDER |
+                        WS_VSCROLL |
+                        WS_TABSTOP |
+                        (ES_MULTILINE as u32) |
+                        (ES_AUTOVSCROLL as u32) |
+                        (ES_WANTRETURN as u32),
+                )
+            }
+
+            ControlKind::PasswordBox => {
+                (
+                    "EDIT",
+                    base | WS_BORDER | WS_TABSTOP | (ES_PASSWORD as u32) | (ES_AUTOHSCROLL as u32),
+                )
             }
         };
 
@@ -188,7 +252,7 @@ impl GuiRuntime {
                 parent,
                 id as usize as _,
                 instance,
-                null(),
+                null()
             );
 
             if hwnd.is_null() {
@@ -197,15 +261,36 @@ impl GuiRuntime {
 
             if kind == ControlKind::DataGrid {
                 use windows_sys::Win32::UI::Controls::{
-                    LVM_SETEXTENDEDLISTVIEWSTYLE, LVS_EX_FULLROWSELECT, LVS_EX_GRIDLINES,
+                    LVM_SETEXTENDEDLISTVIEWSTYLE,
+                    LVS_EX_FULLROWSELECT,
+                    LVS_EX_GRIDLINES,
                 };
 
                 SendMessageW(
                     hwnd,
                     LVM_SETEXTENDEDLISTVIEWSTYLE,
                     0,
-                    (LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES) as isize,
+                    (LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES) as isize
                 );
+            }
+
+            if kind == ControlKind::StatusBar {
+                use windows_sys::Win32::UI::Controls::SB_SETPARTS;
+
+                let edge = -1i32;
+
+                SendMessageW(hwnd, SB_SETPARTS, 1, &edge as *const _ as isize);
+            }
+
+            if kind == ControlKind::ToolBar {
+                use windows_sys::Win32::UI::Controls::{
+                    TB_SETMAXTEXTROWS,
+                    TB_BUTTONSTRUCTSIZE,
+                    TBBUTTON,
+                };
+
+                SendMessageW(hwnd, TB_BUTTONSTRUCTSIZE, std::mem::size_of::<TBBUTTON>(), 0);
+                SendMessageW(hwnd, TB_SETMAXTEXTROWS, 1, 0);
             }
 
             // Windows 기본 GUI 폰트 적용
@@ -226,8 +311,7 @@ impl GuiRuntime {
             return Err("GUI window is not open".into());
         }
 
-        let control = self
-            .controls
+        let control = self.controls
             .get(&id)
             .copied()
             .ok_or_else(|| format!("Unknown control ID: {id}"))?;
@@ -246,9 +330,11 @@ impl GuiRuntime {
         let control = self.get_control(id)?;
 
         match control.kind {
-            ControlKind::Label
+            | ControlKind::Label
             | ControlKind::Button
             | ControlKind::TextBox
+            | ControlKind::MultiLineTextBox
+            | ControlKind::PasswordBox
             | ControlKind::CheckBox
             | ControlKind::RadioButton
             | ControlKind::GroupBox => Ok(control),
@@ -296,7 +382,7 @@ impl GuiRuntime {
         match control.kind {
             ControlKind::CheckBox => unsafe {
                 SendMessageW(control.hwnd, BM_SETCHECK, if checked { 1 } else { 0 }, 0);
-            },
+            }
 
             ControlKind::RadioButton => {
                 if checked {
@@ -306,8 +392,12 @@ impl GuiRuntime {
                                 SendMessageW(
                                     other.hwnd,
                                     BM_SETCHECK,
-                                    if other_id == id { 1 } else { 0 },
-                                    0,
+                                    if other_id == id {
+                                        1
+                                    } else {
+                                        0
+                                    },
+                                    0
                                 );
                             }
                         }
@@ -330,10 +420,7 @@ impl GuiRuntime {
     pub(crate) fn is_checked(&mut self, id: u16) -> Result<bool, String> {
         let control = self.get_control(id)?;
 
-        if !matches!(
-            control.kind,
-            ControlKind::CheckBox | ControlKind::RadioButton
-        ) {
+        if !matches!(control.kind, ControlKind::CheckBox | ControlKind::RadioButton) {
             return Err("Control must be CheckBox or RadioButton".into());
         }
 

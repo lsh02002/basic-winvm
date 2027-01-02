@@ -1,10 +1,10 @@
-use super::{Op, Vm, VmStatus};
+use super::{ Op, Vm, VmStatus };
 
 #[cfg(windows)]
 use super::Value;
 
 #[cfg(windows)]
-use crate::gui::{GuiEventKind, GuiRuntime};
+use crate::gui::{ GuiEventKind, GuiRuntime };
 
 #[cfg(windows)]
 fn integer(n: f64, min: i32, max: i32) -> Result<i32, String> {
@@ -44,9 +44,7 @@ impl Vm {
         if id == self.gui_active_id {
             Ok(&mut self.gui)
         } else {
-            self.gui_windows
-                .get_mut(&id)
-                .ok_or_else(|| format!("Unknown window ID {id}"))
+            self.gui_windows.get_mut(&id).ok_or_else(|| format!("Unknown window ID {id}"))
         }
     }
 
@@ -57,10 +55,7 @@ impl Vm {
             return Ok(());
         }
 
-        let next = self
-            .gui_windows
-            .remove(&id)
-            .ok_or_else(|| format!("Unknown window ID {id}"))?;
+        let next = self.gui_windows.remove(&id).ok_or_else(|| format!("Unknown window ID {id}"))?;
 
         let old = std::mem::replace(&mut self.gui, next);
 
@@ -88,12 +83,10 @@ impl Vm {
     // 이벤트 발생 위치 확인
     #[cfg(windows)]
     pub(super) fn gui_event_source(&self) -> Option<(u16, u16)> {
-        self.fn_stack.iter().rev().find_map(|frame| {
-            frame
-                .event_dispatch
-                .as_ref()
-                .and_then(|event| event.gui_source)
-        })
+        self.fn_stack
+            .iter()
+            .rev()
+            .find_map(|frame| { frame.event_dispatch.as_ref().and_then(|event| event.gui_source) })
     }
 
     // 새 창 생성
@@ -103,21 +96,19 @@ impl Vm {
         id: u16,
         title: &str,
         width: i32,
-        height: i32,
+        height: i32
     ) -> Result<(), String> {
+        self.sync_modal_windows()?;
+
         if self.graphics.is_some() {
             return Err("Cannot open GUI while SCREEN is active".into());
         }
 
-        if self
-            .gui_event_source()
-            .is_some_and(|(source, _)| source == id)
-        {
+        if self.gui_event_source().is_some_and(|(source, _)| source == id) {
             return Err("Cannot reopen the source window during its callback".into());
         }
 
-        let has_close_handler = self
-            .gui_handlers
+        let has_close_handler = self.gui_handlers
             .get(&(id, 0, GuiEventKind::FormClosed))
             .is_some_and(|handlers| !handlers.is_empty());
 
@@ -138,6 +129,8 @@ impl Vm {
         let mut next = GuiRuntime::default();
 
         next.open(title, width, height)?;
+
+        self.modal_results.remove(&id);
 
         if id == self.gui_active_id {
             self.gui = next;
@@ -160,20 +153,23 @@ impl Vm {
     // 모든 창의 Windows 메시지 처리
     #[cfg(windows)]
     pub(super) fn poll_gui_windows(&mut self) -> Result<(), String> {
+        self.sync_modal_windows()?;
+
         if self.gui_window_count() == 0 {
             return Ok(());
         }
 
-        let quit =
-            GuiRuntime::poll_windows(std::iter::once(&self.gui).chain(self.gui_windows.values()));
+        let quit = GuiRuntime::poll_windows(
+            std::iter::once(&self.gui).chain(self.gui_windows.values())
+        );
+
+        self.sync_modal_windows()?;
 
         if quit {
             self.close_all_gui_windows()?;
         } else {
-            // 현재 창 레이아웃 처리
             self.gui.sync_layout()?;
 
-            // 나머지 창 레이아웃 처리
             for gui in self.gui_windows.values_mut() {
                 gui.sync_layout()?;
             }
@@ -295,11 +291,7 @@ impl Vm {
                 GuiEventWindow | GuiEventControl => {
                     let (window, control) = self.gui_event_source().ok_or("No active GUI event")?;
 
-                    let id = if opcode == GuiEventWindow {
-                        window
-                    } else {
-                        control
-                    };
+                    let id = if opcode == GuiEventWindow { window } else { control };
 
                     self.stack.push(Value::Number(id as f64));
                 }
