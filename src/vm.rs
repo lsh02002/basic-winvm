@@ -29,6 +29,7 @@ mod functions;
 mod graphics;
 mod gui;
 mod keyboard;
+mod layout;
 mod memory;
 mod multi_window;
 mod record;
@@ -176,6 +177,13 @@ pub struct Vm {
     tasks: Vec<task::TaskState>,
     active_task: usize,
     task_resume_error: Option<(usize, String)>,
+    task_cursor: usize,
+
+    #[cfg(windows)]
+    task_slice: u32,
+
+    #[cfg(windows)]
+    gui_task_turn: bool,
     gui: crate::gui::GuiRuntime,
 
     #[cfg(windows)]
@@ -287,6 +295,13 @@ impl Vm {
             tasks: vec![task::TaskState::Running],
             active_task: 0,
             task_resume_error: None,
+            task_cursor: 0,
+
+            #[cfg(windows)]
+            task_slice: 0,
+            #[cfg(windows)]
+            gui_task_turn: true,
+
             gui: crate::gui::GuiRuntime::default(),
 
             #[cfg(windows)]

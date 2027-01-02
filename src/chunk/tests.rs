@@ -217,6 +217,24 @@ fn existing_opcode_ids_and_operands_are_stable() {
         (Op::GuiWindowMove, false),
         (Op::GuiWindowVisible, false),
         (Op::GuiWindowFocus, false),
+        (Op::GuiControlAnchor, false),
+        (Op::GuiControlDock, false),
+        (Op::GuiControlMove, false),
+        (Op::GuiControlSetEnabled, false),
+        (Op::GuiControlIsEnabled, false),
+        (Op::GuiControlSetVisible, false),
+        (Op::GuiControlIsVisible, false),
+        (Op::GuiControlFocus, false),
+        (Op::GuiControlX, false),
+        (Op::GuiControlY, false),
+        (Op::GuiControlWidth, false),
+        (Op::GuiControlHeight, false),
+        (Op::GuiClientWidth, false),
+        (Op::GuiClientHeight, false),
+        (Op::GuiLayoutRefresh, false),
+        (Op::TaskIsDone, false),
+        (Op::TaskHasFailed, false),
+        (Op::TaskStatus, false),
     ];
 
     for (id, &(op, has_operand)) in expected.iter().enumerate() {
@@ -228,7 +246,7 @@ fn existing_opcode_ids_and_operands_are_stable() {
 
 #[test]
 fn unknown_opcodes_are_rejected() {
-    for byte in 212u8..=255 {
+    for byte in 230u8..=255 {
         assert_eq!(Op::decode(byte), Err(format!("unknown opcode {byte}")));
     }
 }
@@ -357,7 +375,7 @@ fn default_values_include_nested_records() {
             fields: vec![
                 Value::Record {
                     type_id: 0,
-                    fields: vec![Value::Text(String::new())]
+                    fields: vec![Value::Text(String::new())],
                 },
                 Value::Boolean(false)
             ],

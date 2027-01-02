@@ -169,6 +169,14 @@ impl Vm {
 
         if quit {
             self.close_all_gui_windows()?;
+        } else {
+            // 현재 창 레이아웃 처리
+            self.gui.sync_layout()?;
+
+            // 나머지 창 레이아웃 처리
+            for gui in self.gui_windows.values_mut() {
+                gui.sync_layout()?;
+            }
         }
 
         Ok(())

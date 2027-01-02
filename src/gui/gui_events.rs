@@ -26,6 +26,7 @@ pub(crate) enum GuiEventKind {
     FormClosed,
     MenuClick,
     Tick,
+    FormResized,
 }
 
 impl GuiEventKind {
@@ -38,6 +39,7 @@ impl GuiEventKind {
             "FORMCLOSED" => Ok(Self::FormClosed),
             "MENUCLICK" => Ok(Self::MenuClick),
             "TICK" => Ok(Self::Tick),
+            "FORMRESIZED" => Ok(Self::FormResized),
             _ => Err(format!("Unknown GUI event: {name}")),
         }
     }
@@ -55,6 +57,7 @@ enum RawEvent {
     Timer(u16),
 
     Closed,
+    Resized,
 
     Notify {
         id: u16,
@@ -229,7 +232,7 @@ impl GuiRuntime {
 
         // 0번은 Form 자체의 이벤트
         if id == 0 {
-            return if event == GuiEventKind::FormClosed {
+            return if matches!(event, GuiEventKind::FormClosed | GuiEventKind::FormResized) {
                 Ok(())
             } else {
                 Err("Invalid Form event".into())
@@ -375,6 +378,10 @@ impl GuiRuntime {
 
                     return Some((id, GuiEventKind::SelectionChanged));
                 }
+
+                RawEvent::Resized => {
+                    return Some((0, GuiEventKind::FormResized));
+                }
             }
         }
     }
@@ -385,5 +392,28 @@ impl GuiRuntime {
 
     pub(crate) fn has_pending_gui_events(&self) -> bool {
         !self.events.borrow().pending.is_empty()
+    }
+
+    pub(super) fn queue_form_resize(&self) {
+        let mut queue = self.events.borrow_mut();
+
+        if queue.destroyed {
+            return;
+        }
+
+        // 같은 Resize 이벤트 중복 등록 방지
+        if queue
+            .pending
+            .iter()
+            .any(|event| matches!(event, RawEvent::Resized))
+        {
+            return;
+        }
+
+        if queue.pending.len() >= 1024 {
+            queue.pending.pop_front();
+        }
+
+        queue.pending.push_back(RawEvent::Resized);
     }
 }

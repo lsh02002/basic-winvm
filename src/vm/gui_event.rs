@@ -84,8 +84,19 @@ impl Vm {
         let call_site = self.ip.checked_sub(1).ok_or("Invalid GUI call site")?;
 
         loop {
+            // Windows 메시지 및 Layout 처리
             self.poll_gui_windows()?;
 
+            // Worker 실행 기회 제공
+            if self.gui_task_turn && self.gui_window_count() != 0 {
+                self.gui_task_turn = false;
+
+                if self.yield_gui_tasks(call_site)? {
+                    return Ok(());
+                }
+            }
+
+            // GUI 이벤트 처리
             while let Some((window, id, event)) = self.next_multi_gui_event() {
                 let handlers = self
                     .gui_handlers
@@ -97,6 +108,8 @@ impl Vm {
                     continue;
                 }
 
+                // 다음 반복에서는 Worker에 실행 기회 제공
+                self.gui_task_turn = true;
                 self.jump(call_site)?;
 
                 return self.continue_event(EventDispatch {
@@ -108,12 +121,21 @@ impl Vm {
                 });
             }
 
-            // 모든 창이 종료될 때까지 실행
+            // 모든 Form 종료 여부
             if self.gui_window_count() == 0 {
                 self.gui_handlers.clear();
 
                 return Ok(());
             }
+
+            // GUI 이벤트가 없다면 Worker 실행
+            self.gui_task_turn = false;
+
+            if self.yield_gui_tasks(call_site)? {
+                return Ok(());
+            }
+
+            self.gui_task_turn = true;
 
             thread::sleep(Duration::from_millis(8));
         }

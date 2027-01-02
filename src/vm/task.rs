@@ -30,6 +30,11 @@ pub(super) enum TaskState {
 
     Running,
 
+    #[cfg(windows)]
+    Ready(ExecutionState),
+    #[cfg(windows)]
+    GuiIdle(ExecutionState),
+
     Waiting {
         context: ExecutionState,
         target: usize,
@@ -136,6 +141,52 @@ impl Vm {
                 self.add_task(TaskState::Timer(deadline))?;
             }
 
+            Op::TaskIsDone | Op::TaskHasFailed | Op::TaskStatus => {
+                let Value::Task(id) = self.pop()? else {
+                    return Err("Expected Task".into());
+                };
+
+                let id = id.ok_or("Task variable not set")?;
+
+                if id == 0 || id >= self.tasks.len() {
+                    return Err("Invalid Task".into());
+                }
+
+                self.refresh_timers();
+
+                let state = &self.tasks[id];
+
+                let value = match opcode {
+                    Op::TaskIsDone => Value::Boolean(matches!(state, TaskState::Finished(_))),
+
+                    Op::TaskHasFailed => {
+                        Value::Boolean(matches!(state, TaskState::Finished(Err(_))))
+                    }
+
+                    Op::TaskStatus => {
+                        let status = match state {
+                            TaskState::Pending { .. } => "Pending",
+                            TaskState::Running => "Running",
+
+                            #[cfg(windows)]
+                            TaskState::Ready(_) => "Ready",
+                            #[cfg(windows)]
+                            TaskState::GuiIdle(_) => "GuiIdle",
+                            TaskState::Waiting { .. } => "Waiting",
+                            TaskState::Timer(_) => "Timer",
+                            TaskState::Finished(Ok(_)) => "Finished",
+                            TaskState::Finished(Err(_)) => "Failed",
+                        };
+
+                        Value::Text(status.into())
+                    }
+
+                    _ => unreachable!(),
+                };
+
+                self.stack.push(value);
+            }
+
             // Task 완료 대기
             Op::AwaitTask => {
                 let offset = self.ip - 1;
@@ -205,7 +256,7 @@ impl Vm {
                 };
 
                 // 다른 Task로 전환
-                self.schedule_task()?;
+                self.schedule_task(true)?;
             }
 
             _ => {
@@ -237,91 +288,108 @@ impl Vm {
 
         self.tasks[self.active_task] = TaskState::Finished(result);
         self.take_execution();
-        self.schedule_task()
+        self.schedule_task(true)
     }
 
-    fn schedule_task(&mut self) -> Result<(), String> {
+    fn schedule_task(&mut self, resume_gui: bool) -> Result<(), String> {
+        #[cfg(not(windows))]
+        let _ = resume_gui;
+
         loop {
             self.refresh_timers();
 
-            // 완료된 Task를 기다리는 실행 환경 검색
-            let ready = self.tasks.iter().enumerate().find_map(|(id, state)| {
-                if let TaskState::Waiting { target, .. } = state {
-                    if let Some(TaskState::Finished(result)) = self.tasks.get(*target) {
-                        return Some((id, result.clone()));
-                    }
-                }
-
-                None
-            });
-
-            // 대기 중이던 Task 재개
-            if let Some((id, result)) = ready {
-                let state = mem::replace(&mut self.tasks[id], TaskState::Running);
-
-                let TaskState::Waiting {
-                    context,
-                    await_offset,
-                    ..
-                } = state
-                else {
-                    return Err("Invalid waiting task".into());
-                };
-
-                self.active_task = id;
-                self.restore_execution(context);
-
-                match result {
-                    Ok(value) => {
-                        self.stack.push(value);
-                    }
-
-                    Err(error) => {
-                        self.task_resume_error = Some((await_offset, error));
-                    }
-                }
-
+            #[cfg(windows)]
+            if resume_gui && self.resume_gui_idle() {
                 return Ok(());
             }
 
-            // 아직 시작하지 않은 Task 검색
-            if let Some(id) = self
-                .tasks
-                .iter()
-                .position(|state| matches!(state, TaskState::Pending { .. }))
-            {
+            // 실행 가능한 Task 선택
+            if let Some(id) = self.runnable_task() {
                 let state = mem::replace(&mut self.tasks[id], TaskState::Running);
 
-                let TaskState::Pending {
-                    slot,
-                    args,
-                    call_site,
-                } = state
-                else {
-                    return Err("Invalid pending task".into());
-                };
-
                 self.active_task = id;
-                // 새로운 독립 실행 환경 생성
-                self.restore_execution(ExecutionState::default());
 
-                let argc = args.len();
-
-                self.stack = args;
-
-                // 기존 Call Frame으로 함수 실행
-                if let Err(error) = self.call_user_function(slot, argc, call_site) {
-                    self.tasks[id] = TaskState::Finished(Err(error));
-                    self.take_execution();
-
-                    continue;
+                if id != 0 {
+                    self.task_cursor = id;
                 }
 
+                #[cfg(windows)]
+                {
+                    self.task_slice = 0;
+                }
+
+                match state {
+                    // 일시 정지된 Worker 재개
+                    #[cfg(windows)]
+                    TaskState::Ready(context) => {
+                        self.restore_execution(context);
+
+                        return Ok(());
+                    }
+
+                    // Await 완료 Task 복구
+                    TaskState::Waiting {
+                        context,
+                        target,
+                        await_offset,
+                    } => {
+                        let TaskState::Finished(result) = &self.tasks[target] else {
+                            return Err("Await target is not finished".into());
+                        };
+
+                        let result = result.clone();
+
+                        self.restore_execution(context);
+
+                        match result {
+                            Ok(value) => {
+                                self.stack.push(value);
+                            }
+
+                            Err(error) => {
+                                self.task_resume_error = Some((await_offset, error));
+                            }
+                        }
+
+                        return Ok(());
+                    }
+
+                    // 새로운 Task 실행
+                    TaskState::Pending {
+                        slot,
+                        args,
+                        call_site,
+                    } => {
+                        self.restore_execution(ExecutionState::default());
+
+                        let argc = args.len();
+
+                        self.stack = args;
+
+                        if let Err(error) = self.call_user_function(slot, argc, call_site) {
+                            self.tasks[id] = TaskState::Finished(Err(error));
+
+                            self.take_execution();
+
+                            continue;
+                        }
+
+                        return Ok(());
+                    }
+
+                    _ => {
+                        return Err("Invalid runnable task state".into());
+                    }
+                }
+            }
+
+            // 실행 가능한 Worker가 없다면 GUI로 복귀
+            #[cfg(windows)]
+            if self.resume_gui_idle() {
                 return Ok(());
             }
 
-            // 실행 가능한 코드가 없다면
-            // 가장 가까운 타이머 완료 시각 검색
+            // 가장 가까운 Timer 검색
             let deadline = self
                 .tasks
                 .iter()
@@ -333,10 +401,124 @@ impl Vm {
                 .min();
 
             if let Some(deadline) = deadline {
-                std::thread::sleep(deadline.saturating_duration_since(Instant::now()));
+                let duration = deadline.saturating_duration_since(Instant::now());
+
+                // GUI가 열려 있으면 긴 sleep 방지
+                #[cfg(windows)]
+                if self.gui_window_count() != 0 {
+                    self.poll_gui_windows()?;
+
+                    std::thread::sleep(duration.min(Duration::from_millis(8)));
+
+                    continue;
+                }
+
+                std::thread::sleep(duration);
             } else {
                 return Err("Task scheduler has no runnable execution".into());
             }
         }
+    }
+
+    fn is_runnable(&self, id: usize) -> bool {
+        match &self.tasks[id] {
+            TaskState::Pending { .. } => true,
+
+            #[cfg(windows)]
+            TaskState::Ready(_) => true,
+
+            TaskState::Waiting { target, .. } => {
+                matches!(self.tasks.get(*target), Some(TaskState::Finished(_)))
+            }
+
+            _ => false,
+        }
+    }
+
+    // Round-robin 방식으로 실행할 Task 선택
+    fn runnable_task(&self) -> Option<usize> {
+        if self.is_runnable(0) {
+            return Some(0);
+        }
+
+        let len = self.tasks.len();
+
+        (1..=len)
+            .map(|offset| (self.task_cursor + offset) % len)
+            .find(|&id| id != 0 && self.is_runnable(id))
+    }
+
+    // GUI 메인 실행 환경 복구
+    #[cfg(windows)]
+    fn resume_gui_idle(&mut self) -> bool {
+        if !matches!(&self.tasks[0], TaskState::GuiIdle(_)) {
+            return false;
+        }
+
+        let state = mem::replace(&mut self.tasks[0], TaskState::Running);
+        let TaskState::GuiIdle(context) = state else {
+            unreachable!()
+        };
+
+        self.active_task = 0;
+        self.restore_execution(context);
+
+        true
+    }
+
+    // GUI에서 Worker Task 실행
+    #[cfg(windows)]
+    pub(super) fn yield_gui_tasks(&mut self, call_site: usize) -> Result<bool, String> {
+        self.refresh_timers();
+
+        if self.runnable_task().is_none() {
+            return Ok(false);
+        }
+
+        // Worker 실행 후 GuiRun으로 복귀
+        self.jump(call_site)?;
+
+        let context = self.take_execution();
+
+        self.tasks[0] = TaskState::GuiIdle(context);
+        self.schedule_task(false)?;
+
+        Ok(true)
+    }
+
+    // Worker의 명령어 실행량 제어
+    #[cfg(windows)]
+    pub(super) fn tick_gui_task_scheduler(&mut self) -> Result<(), String> {
+        if self.active_task == 0 {
+            return Ok(());
+        }
+
+        self.task_slice += 1;
+
+        if self.task_slice < 256 {
+            return Ok(());
+        }
+
+        self.task_slice = 0;
+
+        // Await 실패가 아직 처리되지 않았다면 전환 금지
+        if self.task_resume_error.is_some() {
+            return Ok(());
+        }
+
+        if matches!(&self.tasks[0], TaskState::GuiIdle(_)) {
+            let id = self.active_task;
+
+            let context = self.take_execution();
+
+            self.tasks[id] = TaskState::Ready(context);
+
+            self.resume_gui_idle();
+        } else {
+            // 일반 Await 중에도 Windows 메시지 처리
+            self.poll_gui_windows()?;
+        }
+
+        Ok(())
     }
 }

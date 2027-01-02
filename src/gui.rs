@@ -1,4 +1,10 @@
 #[cfg(windows)]
+mod layout;
+
+#[cfg(windows)]
+pub(crate) use layout::Bounds;
+
+#[cfg(windows)]
 mod advanced;
 
 #[cfg(windows)]
@@ -43,6 +49,7 @@ mod native {
         pub(super) events: super::gui_events::EventQueue,
         pub(super) extra: super::extended::ExtraState,
         pub(super) advanced: super::advanced::AdvancedState,
+        pub(super) layout: super::layout::LayoutState,
     }
 
     fn wide(text: &str) -> Vec<u16> {
@@ -141,6 +148,10 @@ mod native {
                 ShowWindow(hwnd, SW_SHOW);
             }
 
+            let size = self.client_size()?;
+
+            self.layout.last_size = Some(size);
+
             Ok(())
         }
 
@@ -155,6 +166,7 @@ mod native {
             self.controls.clear();
             self.extra = Default::default();
             self.advanced = Default::default();
+            self.layout = Default::default();
 
             false
         }
@@ -172,6 +184,7 @@ mod native {
             self.controls.clear();
             self.extra = Default::default();
             self.advanced = Default::default();
+            self.layout = Default::default();
 
             Ok(())
         }

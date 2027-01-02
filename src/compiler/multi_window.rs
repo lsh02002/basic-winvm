@@ -9,8 +9,16 @@ pub(super) fn statement_spec(name: &str) -> Option<(Op, usize)> {
         "GUIWINDOWSETTITLE" => (Op::GuiWindowSetTitle, 2),
         "GUIWINDOWMOVE" => (Op::GuiWindowMove, 5),
         "GUIWINDOWVISIBLE" => (Op::GuiWindowVisible, 2),
+        "GUICONTROLANCHOR" => (Op::GuiControlAnchor, 2),
+        "GUICONTROLDOCK" => (Op::GuiControlDock, 2),
+        "GUICONTROLMOVE" => (Op::GuiControlMove, 5),
+        "GUICONTROLSETENABLED" => (Op::GuiControlSetEnabled, 2),
+        "GUICONTROLSETVISIBLE" => (Op::GuiControlSetVisible, 2),
+        "GUILAYOUTREFRESH" => (Op::GuiLayoutRefresh, 0),
 
-        _ => return None,
+        _ => {
+            return None;
+        }
     })
 }
 
@@ -25,7 +33,27 @@ pub(super) fn expression_spec(name: &str) -> Option<(Op, usize)> {
 
         "GUIWINDOWFOCUS" => (Op::GuiWindowFocus, 1),
 
-        _ => return None,
+        "GUICONTROLISENABLED" => (Op::GuiControlIsEnabled, 1),
+
+        "GUICONTROLISVISIBLE" => (Op::GuiControlIsVisible, 1),
+
+        "GUICONTROLFOCUS" => (Op::GuiControlFocus, 1),
+
+        "GUICONTROLX" => (Op::GuiControlX, 1),
+        "GUICONTROLY" => (Op::GuiControlY, 1),
+        "GUICONTROLWIDTH" => (Op::GuiControlWidth, 1),
+        "GUICONTROLHEIGHT" => (Op::GuiControlHeight, 1),
+
+        "GUICLIENTWIDTH" => (Op::GuiClientWidth, 0),
+        "GUICLIENTHEIGHT" => (Op::GuiClientHeight, 0),
+
+        "TASKISDONE" => (Op::TaskIsDone, 1),
+        "TASKHASFAILED" => (Op::TaskHasFailed, 1),
+        "TASKSTATUS" => (Op::TaskStatus, 1),
+
+        _ => {
+            return None;
+        }
     })
 }
 

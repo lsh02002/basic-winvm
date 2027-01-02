@@ -262,3 +262,58 @@ fn modern_multi_window_invalid_arguments() {
 
     assert!(compile("Print GuiWindowCount(1)").is_err());
 }
+
+#[test]
+fn modern_task_status() {
+    let chunk = compile(
+        r#"
+Dim work As Task = Worker()
+
+Print TaskIsDone(work)
+Print TaskStatus(work)
+
+Print Await work
+
+Print TaskIsDone(work)
+Print TaskStatus(work)
+Print TaskHasFailed(work)
+
+Async Function Worker() As Integer
+    Await Delay(1)
+    Return 42
+End Function
+"#,
+    )
+    .unwrap();
+
+    assert_eq!(
+        execute(&chunk),
+        "False\nPending\n42\nTrue\nFinished\nFalse\n"
+    );
+}
+
+#[test]
+fn modern_layout_compiles() {
+    let chunk = compile(
+        r#"
+GuiWindowOpen(1, "Layout", 500, 400)
+
+GuiAddControl("Button", 1, "OK", 10, 10, 80, 30)
+
+GuiControlAnchor(1, "Right,Bottom")
+GuiControlDock(1, "Bottom")
+GuiControlMove(1, 10, 10, 80, 30)
+
+GuiControlSetEnabled(1, True)
+GuiControlSetVisible(1, True)
+
+Print GuiControlWidth(1)
+Print GuiClientHeight()
+
+GuiLayoutRefresh()
+"#,
+    )
+    .unwrap();
+
+    assert!(chunk.disassemble().is_ok());
+}

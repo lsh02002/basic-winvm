@@ -261,4 +261,32 @@ define_opcodes! {
     GuiWindowMove     = 209 => false,
     GuiWindowVisible  = 210 => false,
     GuiWindowFocus    = 211 => false,
+
+    // Automatic Layout
+    GuiControlAnchor     = 212 => false,
+    GuiControlDock       = 213 => false,
+    GuiControlMove       = 214 => false,
+
+    // Control State
+    GuiControlSetEnabled = 215 => false,
+    GuiControlIsEnabled  = 216 => false,
+    GuiControlSetVisible = 217 => false,
+    GuiControlIsVisible  = 218 => false,
+    GuiControlFocus      = 219 => false,
+
+    // Control Bounds
+    GuiControlX          = 220 => false,
+    GuiControlY          = 221 => false,
+    GuiControlWidth      = 222 => false,
+    GuiControlHeight     = 223 => false,
+
+    // Client Area
+    GuiClientWidth       = 224 => false,
+    GuiClientHeight      = 225 => false,
+    GuiLayoutRefresh     = 226 => false,
+
+    // Task State
+    TaskIsDone           = 227 => false,
+    TaskHasFailed        = 228 => false,
+    TaskStatus           = 229 => false,
 }

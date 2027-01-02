@@ -43,6 +43,9 @@ impl Vm {
         out: &mut impl Write,
     ) -> Result<VmStatus, String> {
         loop {
+            #[cfg(windows)]
+            self.tick_gui_task_scheduler()?;
+
             if let Some(graphics) = self.graphics.as_mut() {
                 graphics.tick()?;
             }
@@ -379,7 +382,16 @@ impl Vm {
             | DictionaryContainsKey
             | ListInsert => self.execute_collection(opcode),
             MakeClosure | CallClosure | NullClosure => self.execute_closure(opcode),
-            SpawnTask | AwaitTask | DelayTask | NullTask | Discard => self.execute_task(opcode),
+            | SpawnTask
+            | AwaitTask
+            | DelayTask
+            | NullTask
+            | Discard
+            | TaskIsDone
+            | TaskHasFailed
+            | TaskStatus => {
+                self.execute_task(opcode)
+            }
             | GuiOpen
             | GuiRun
             | GuiClose
@@ -439,6 +451,23 @@ impl Vm {
             | GuiWindowVisible
             | GuiWindowFocus => {
                 self.execute_multi_window(opcode)
+            }
+            | GuiControlAnchor
+            | GuiControlDock
+            | GuiControlMove
+            | GuiControlSetEnabled
+            | GuiControlIsEnabled
+            | GuiControlSetVisible
+            | GuiControlIsVisible
+            | GuiControlFocus
+            | GuiControlX
+            | GuiControlY
+            | GuiControlWidth
+            | GuiControlHeight
+            | GuiClientWidth
+            | GuiClientHeight
+            | GuiLayoutRefresh => {
+                self.execute_layout(opcode)
             }
             | DbOpen
             | DbClose
