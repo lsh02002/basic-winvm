@@ -42,6 +42,8 @@ pub(super) enum ControlKind {
 
     Canvas,
     Splitter,
+
+    CodeEditor,
 }
 
 impl ControlKind {
@@ -74,6 +76,8 @@ impl ControlKind {
 
             "CANVAS" => Ok(Self::Canvas),
             "SPLITTER" => Ok(Self::Splitter),
+
+            "CODEEDITOR" => Ok(Self::CodeEditor),
 
             _ => Err(format!("Unknown control type: {name}")),
         }
@@ -293,6 +297,21 @@ impl GuiRuntime {
             ControlKind::Canvas => ("STATIC", base | WS_TABSTOP | WS_BORDER | 0x100),
 
             ControlKind::Splitter => ("STATIC", base | 0x100),
+
+            ControlKind::CodeEditor => {
+                super::containers::init_rich_edit()?;
+                (
+                    "RICHEDIT50W",
+                    base | WS_BORDER
+                        | WS_VSCROLL
+                        | WS_HSCROLL
+                        | WS_TABSTOP
+                        | (ES_MULTILINE as u32)
+                        | (ES_AUTOVSCROLL as u32)
+                        | (ES_AUTOHSCROLL as u32)
+                        | (ES_WANTRETURN as u32),
+                )
+            }
         };
 
         let class = wide(class)?;
@@ -345,8 +364,16 @@ impl GuiRuntime {
                 }
             }
 
-            if kind == ControlKind::RichTextBox {
-                // EM_SETEVENTMASK + ENM_CHANGE
+            if kind == ControlKind::CodeEditor {
+                // 최대 편집 길이 설정
+                SendMessageW(hwnd, WM_USER + 53, 0, 524288);
+
+                // 자동 줄바꿈 비활성화
+                SendMessageW(hwnd, WM_USER + 72, 0, 1);
+            }
+
+            if matches!(kind, ControlKind::RichTextBox | ControlKind::CodeEditor) {
+                // TextChanged 이벤트 활성화
                 SendMessageW(hwnd, WM_USER + 69, 0, 1);
             }
 
@@ -443,7 +470,8 @@ impl GuiRuntime {
             | ControlKind::CheckBox
             | ControlKind::RadioButton
             | ControlKind::GroupBox
-            | ControlKind::RichTextBox => Ok(control),
+            | ControlKind::RichTextBox
+            | ControlKind::CodeEditor => Ok(control),
 
             _ => Err("Control does not support text".into()),
         }

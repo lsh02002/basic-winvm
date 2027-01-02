@@ -1,4 +1,4 @@
-use super::{ compile, compile_file, compile_legacy, Chunk };
+use super::{compile, compile_file, compile_legacy, Chunk};
 use crate::vm::Vm;
 use std::io::Cursor;
 
@@ -6,8 +6,12 @@ fn execute(chunk: &Chunk) -> String {
     chunk.disassemble().expect("disassemble bytecode");
     let mut input = Cursor::new(Vec::<u8>::new());
     let mut output = Vec::new();
-    Vm::new(chunk).run_with_input(&mut input, &mut output).expect("execute BASIC");
-    String::from_utf8(output).expect("UTF-8 output").replace('\r', "")
+    Vm::new(chunk)
+        .run_with_input(&mut input, &mut output)
+        .expect("execute BASIC");
+    String::from_utf8(output)
+        .expect("UTF-8 output")
+        .replace('\r', "")
 }
 
 #[test]
@@ -30,8 +34,9 @@ Print Twice(x)
 Function Twice(n As Integer) As Integer
     Return n * 2
 End Function
-"#
-    ).expect("compile modern");
+"#,
+    )
+    .expect("compile modern");
     assert_eq!(execute(&chunk), "7\n6\n");
 }
 
@@ -54,48 +59,45 @@ Dim p As Geometry.Point
 p.X = 10
 p.Y = 20
 Print Geometry.Sum(p)
-"#
-    ).expect("compile module");
+"#,
+    )
+    .expect("compile module");
     assert_eq!(execute(&chunk), "30\n");
 }
 
 #[test]
 fn relative_import_and_duplicate_loading() {
-    let root = std::env
-        ::temp_dir()
-        .join(
-            format!(
-                "basic-winvm-refactor-{}-{}",
-                std::process::id(),
-                std::time::SystemTime
-                    ::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .unwrap()
-                    .as_nanos()
-            )
-        );
+    let root = std::env::temp_dir().join(format!(
+        "basic-winvm-refactor-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
     std::fs::create_dir_all(&root).unwrap();
     let library = root.join("math.bas");
     let main = root.join("main.bas");
-    std::fs
-        ::write(
-            &library,
-            r#"
+    std::fs::write(
+        &library,
+        r#"
 Module MathUtil
     Function Add(a As Integer, b As Integer) As Integer
         Return a + b
     End Function
 End Module
-"#
-        )
-        .unwrap();
-    std::fs
-        ::write(&main, r#"
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        &main,
+        r#"
 Import "math.bas"
 Import "./math.bas"
 Print MathUtil.Add(3, 4)
-"#)
-        .unwrap();
+"#,
+    )
+    .unwrap();
     let compiled = compile_file(&main);
     std::fs::remove_dir_all(&root).unwrap();
     assert_eq!(execute(&compiled.expect("compile imported modules")), "7\n");
@@ -113,8 +115,9 @@ End Class
 
 Dim c As Counter = New Counter()
 Print c.GetValue()
-"#
-    ).expect("compile class");
+"#,
+    )
+    .expect("compile class");
 
     assert_eq!(execute(&chunk), "25\n");
 }
@@ -130,8 +133,9 @@ Catch message As String
 Finally
     Print "Cleanup"
 End Try
-"#
-    ).expect("compile exception");
+"#,
+    )
+    .expect("compile exception");
 
     assert_eq!(execute(&chunk), "Test error\nCleanup\n");
 }
@@ -152,8 +156,9 @@ Print items.Contains("Banana")
 Call items.Remove(0)
 
 Print items.Count()
-"#
-    ).unwrap();
+"#,
+    )
+    .unwrap();
 
     assert_eq!(execute(&chunk), "2\nApple\nTrue\n1\n");
 }
@@ -174,8 +179,9 @@ Print products.ContainsKey("Banana")
 Call products.Remove("Apple")
 
 Print products.Count()
-"#
-    ).unwrap();
+"#,
+    )
+    .unwrap();
 
     assert_eq!(execute(&chunk), "2\n1000\nTrue\n1\n");
 }
@@ -191,8 +197,9 @@ Call other.Add(100)
 
 Print items.Count()
 Print items.Get(0)
-"#
-    ).unwrap();
+"#,
+    )
+    .unwrap();
 
     assert_eq!(execute(&chunk), "1\n100\n");
 }
@@ -210,8 +217,9 @@ Catch message As String
 Finally
     Print "Finished"
 End Try
-"#
-    ).unwrap();
+"#,
+    )
+    .unwrap();
 
     assert_eq!(execute(&chunk), "List index out of range\nFinished\n");
 }
@@ -223,8 +231,7 @@ fn legacy_list_compatibility() {
 
 #[test]
 fn modern_multi_window_commands() {
-    let source =
-        r#"
+    let source = r#"
 GuiWindowOpen(1, "Main", 500, 400)
 GuiWindowOpen(2, "Customer", 400, 300)
 
@@ -275,10 +282,14 @@ Async Function Worker() As Integer
     Await Delay(1)
     Return 42
 End Function
-"#
-    ).unwrap();
+"#,
+    )
+    .unwrap();
 
-    assert_eq!(execute(&chunk), "False\nPending\n42\nTrue\nFinished\nFalse\n");
+    assert_eq!(
+        execute(&chunk),
+        "False\nPending\n42\nTrue\nFinished\nFalse\n"
+    );
 }
 
 #[test]
@@ -300,8 +311,9 @@ Print GuiControlWidth(1)
 Print GuiClientHeight()
 
 GuiLayoutRefresh()
-"#
-    ).unwrap();
+"#,
+    )
+    .unwrap();
 
     assert!(chunk.disassemble().is_ok());
 }

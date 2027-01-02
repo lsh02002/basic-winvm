@@ -362,7 +362,7 @@ impl GuiRuntime {
                 (ControlKind::PasswordBox, GuiEventKind::TextChanged) |
                 (ControlKind::DatePicker, GuiEventKind::DateChanged) |
                 // 신규 이벤트
-                (ControlKind::RichTextBox, GuiEventKind::TextChanged) |
+                (ControlKind::RichTextBox | ControlKind::CodeEditor, GuiEventKind::TextChanged) |
                 (ControlKind::HScrollBar, GuiEventKind::ValueChanged) |
                 (ControlKind::VScrollBar, GuiEventKind::ValueChanged)
         );
@@ -417,6 +417,7 @@ impl GuiRuntime {
 
                         ControlKind::TextBox
                         | ControlKind::RichTextBox
+                        | ControlKind::CodeEditor
                         | ControlKind::MultiLineTextBox
                         | ControlKind::PasswordBox
                             if notification == (EN_CHANGE as u16) =>

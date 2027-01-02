@@ -267,7 +267,10 @@ impl GuiRuntime {
 
         if !matches!(
             c.kind,
-            ControlKind::TextBox | ControlKind::MultiLineTextBox | ControlKind::RichTextBox
+            ControlKind::TextBox
+                | ControlKind::MultiLineTextBox
+                | ControlKind::RichTextBox
+                | ControlKind::CodeEditor
         ) {
             return Err("Expected editable text control".into());
         }
@@ -316,7 +319,7 @@ impl GuiRuntime {
     fn rich_handle(&mut self, id: u16) -> Result<HWND, String> {
         let c = self.get_control(id)?;
 
-        if c.kind != ControlKind::RichTextBox {
+        if !matches!(c.kind, ControlKind::RichTextBox | ControlKind::CodeEditor) {
             return Err("Expected RichTextBox".into());
         }
 

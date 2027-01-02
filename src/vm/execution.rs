@@ -550,6 +550,14 @@ impl Vm {
             | GuiControlFont => {
                 self.execute_designer_gui(opcode)
             }
+            | StudioReadSource
+            | StudioWriteSource
+            | StudioCheckFile
+            | StudioRunFile
+            | GuiBasicHighlight
+            | GuiEditorPosition => {
+                self.execute_studio(opcode)
+            }
         }
     }
 }

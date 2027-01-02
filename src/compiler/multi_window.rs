@@ -57,6 +57,9 @@ pub(super) fn statement_spec(name: &str) -> Option<(Op, usize)> {
 
         "GUICONTROLFONT" => (Op::GuiControlFont, 6),
 
+        "STUDIOWRITESOURCE" => (Op::StudioWriteSource, 2),
+        "GUIBASICHIGHLIGHT" => (Op::GuiBasicHighlight, 1),
+
         _ => {
             return None;
         }
@@ -108,6 +111,11 @@ pub(super) fn expression_spec(name: &str) -> Option<(Op, usize)> {
         "GUIEVENTKEY" => (Op::GuiEventKey, 0),
         "GUIEVENTSCREENX" => (Op::GuiEventScreenX, 0),
         "GUIEVENTSCREENY" => (Op::GuiEventScreenY, 0),
+
+        "STUDIOREADSOURCE" => (Op::StudioReadSource, 1),
+        "STUDIOCHECKFILE" => (Op::StudioCheckFile, 1),
+        "STUDIORUNFILE" => (Op::StudioRunFile, 1),
+        "GUIEDITORPOSITION" => (Op::GuiEditorPosition, 1),
 
         _ => {
             return None;

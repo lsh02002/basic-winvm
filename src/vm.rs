@@ -37,6 +37,7 @@ mod memory;
 mod multi_window;
 mod record;
 mod stack;
+mod studio;
 mod system;
 mod task;
 

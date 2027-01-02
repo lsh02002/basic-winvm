@@ -383,4 +383,11 @@ define_opcodes! {
 
     // Control Font
     GuiControlFont      = 298 => false,
+
+    StudioReadSource = 299 => false,
+    StudioWriteSource = 300 => false,
+    StudioCheckFile = 301 => false,
+    StudioRunFile = 302 => false,
+    GuiBasicHighlight = 303 => false,
+    GuiEditorPosition = 304 => false,
 }

@@ -246,7 +246,7 @@ fn existing_opcode_ids_and_operands_are_stable() {
 
 #[test]
 fn unknown_opcodes_are_rejected() {
-    for id in (230u16..=255).chain(299u16..=u16::MAX) {
+    for id in (230u16..=255).chain(305u16..=u16::MAX) {
         assert_eq!(Op::decode(id), Err(format!("unknown opcode {id}")));
     }
 }
@@ -454,7 +454,7 @@ fn extended_decoder_rejects_invalid_bytecode() {
         (vec![255], "truncated extended opcode"),
         (vec![255, 1], "truncated extended opcode"),
         (vec![255, 17, 0], "Invalid extended opcode ID"),
-        (vec![255, 43, 1], "unknown opcode 299"),
+        (vec![255, 49, 1], "unknown opcode 305"),
         (vec![255, 1, 1], "truncated operand"),
     ] {
         chunk.code = bytes;
@@ -557,5 +557,29 @@ fn designer_opcode_ids_are_stable() {
         assert_eq!(Op::decode(285 + (offset as u16)), Ok(op));
 
         assert!(!op.has_operand());
+    }
+}
+
+#[test]
+fn studio_opcode_ids_are_stable() {
+    let ops = [
+        Op::StudioReadSource,
+        Op::StudioWriteSource,
+        Op::StudioCheckFile,
+        Op::StudioRunFile,
+        Op::GuiBasicHighlight,
+        Op::GuiEditorPosition,
+    ];
+
+    for (offset, op) in ops.into_iter().enumerate() {
+        assert_eq!(Op::decode(299 + (offset as u16)), Ok(op));
+
+        assert!(!op.has_operand());
+
+        let mut chunk = Chunk::default();
+
+        chunk.emit(op, 1);
+
+        assert_eq!(chunk.decode_at(0).unwrap().op, op);
     }
 }

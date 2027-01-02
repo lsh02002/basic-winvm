@@ -1,4 +1,7 @@
 #[cfg(windows)]
+mod studio;
+
+#[cfg(windows)]
 mod designer;
 
 #[cfg(windows)]

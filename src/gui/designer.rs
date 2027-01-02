@@ -1,13 +1,18 @@
-use super::{ controls::ControlKind, gui_events::GuiEventKind, native::GuiRuntime };
+use super::{controls::ControlKind, gui_events::GuiEventKind, native::GuiRuntime};
 
-use std::{ cell::RefCell, collections::HashMap, mem::zeroed, ptr::{ null, null_mut } };
+use std::{
+    cell::RefCell,
+    collections::HashMap,
+    mem::zeroed,
+    ptr::{null, null_mut},
+};
 
 use windows_sys::Win32::{
-    Foundation::{ HWND, LPARAM, LRESULT, RECT, WPARAM },
+    Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM},
     Graphics::Gdi::*,
     UI::{
-        Input::KeyboardAndMouse::{ GetCapture, ReleaseCapture, SetCapture, SetFocus },
-        Shell::{ DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass },
+        Input::KeyboardAndMouse::{GetCapture, ReleaseCapture, SetCapture, SetFocus},
+        Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
         WindowsAndMessaging::*,
     },
 };
@@ -53,17 +58,16 @@ fn color(rgb: u32) -> u32 {
 
 pub(super) fn attach_surface(hwnd: HWND, splitter: bool) -> Result<(), String> {
     SURFACES.with(|s| {
-        s.borrow_mut().insert(hwnd, Surface {
-            background: if splitter {
-                0xb0b0b0
-            } else {
-                0xffffff
-            },
+        s.borrow_mut().insert(
+            hwnd,
+            Surface {
+                background: if splitter { 0xb0b0b0 } else { 0xffffff },
 
-            commands: Vec::new(),
-            splitter,
-            horizontal: true,
-        });
+                commands: Vec::new(),
+                splitter,
+                horizontal: true,
+            },
+        );
     });
 
     let result = unsafe { SetWindowSubclass(hwnd, Some(surface_proc), 2, 0) };
@@ -90,7 +94,7 @@ unsafe extern "system" fn surface_proc(
     wp: WPARAM,
     lp: LPARAM,
     uid: usize,
-    _: usize
+    _: usize,
 ) -> LRESULT {
     match msg {
         WM_PAINT => {
@@ -132,11 +136,8 @@ unsafe extern "system" fn surface_proc(
 
             if let Some(horizontal) = direction {
                 unsafe {
-                    let cursor = LoadCursorW(null_mut(), if horizontal {
-                        IDC_SIZEWE
-                    } else {
-                        IDC_SIZENS
-                    });
+                    let cursor =
+                        LoadCursorW(null_mut(), if horizontal { IDC_SIZEWE } else { IDC_SIZENS });
 
                     SetCursor(cursor);
                 }
@@ -197,11 +198,19 @@ fn paint(hwnd: HWND) {
             CreateCompatibleBitmap(window_dc, w, h)
         };
 
-        let old_bitmap = if bitmap.is_null() { null_mut() } else { SelectObject(mem_dc, bitmap) };
+        let old_bitmap = if bitmap.is_null() {
+            null_mut()
+        } else {
+            SelectObject(mem_dc, bitmap)
+        };
         let buffered = !old_bitmap.is_null() && (old_bitmap as isize) != -1;
         let dc = if buffered { mem_dc } else { window_dc };
         let font = SendMessageW(hwnd, WM_GETFONT, 0, 0) as HFONT;
-        let old_font = if font.is_null() { null_mut() } else { SelectObject(dc, font) };
+        let old_font = if font.is_null() {
+            null_mut()
+        } else {
+            SelectObject(dc, font)
+        };
 
         SURFACES.with(|surfaces| {
             let surfaces = surfaces.borrow();
@@ -394,7 +403,7 @@ impl GuiRuntime {
         x2: i32,
         y2: i32,
         c: u32,
-        w: i32
+        w: i32,
     ) -> Result<(), String> {
         self.draw(id, Draw::Line(x, y, x2, y2, c, w))
     }
@@ -408,7 +417,7 @@ impl GuiRuntime {
         h: i32,
         c: u32,
         filled: bool,
-        ellipse: bool
+        ellipse: bool,
     ) -> Result<(), String> {
         self.draw(id, Draw::Shape(x, y, w, h, c, filled, ellipse))
     }
@@ -419,7 +428,7 @@ impl GuiRuntime {
         x: i32,
         y: i32,
         text: &str,
-        c: u32
+        c: u32,
     ) -> Result<(), String> {
         let v: Vec<_> = text.encode_utf16().collect();
 
@@ -436,16 +445,15 @@ impl GuiRuntime {
         id: u16,
         target: u16,
         min: i32,
-        max: i32
+        max: i32,
     ) -> Result<(), String> {
         let splitter = self.get_control(id)?;
         let control = self.get_control(target)?;
 
-        if
-            splitter.kind != ControlKind::Splitter ||
-            splitter.parent != control.parent ||
-            target >= id ||
-            min > max
+        if splitter.kind != ControlKind::Splitter
+            || splitter.parent != control.parent
+            || target >= id
+            || min > max
         {
             return Err("Splitter and target must share parent; target ID must be lower".into());
         }
@@ -458,12 +466,15 @@ impl GuiRuntime {
             return Err("Splitter and target must dock on same side".into());
         }
 
-        self.designer.splits.insert(id, Split {
-            target,
-            min,
-            max,
-            drag: None,
-        });
+        self.designer.splits.insert(
+            id,
+            Split {
+                target,
+                min,
+                max,
+                drag: None,
+            },
+        );
 
         SURFACES.with(|s| {
             if let Some(s) = s.borrow_mut().get_mut(&splitter.hwnd) {
@@ -520,7 +531,9 @@ impl GuiRuntime {
     pub(super) fn forget_designer_control(&mut self, id: u16) {
         self.designer.fonts.remove(&id);
 
-        self.designer.splits.retain(|&key, s| key != id && s.target != id);
+        self.designer
+            .splits
+            .retain(|&key, s| key != id && s.target != id);
     }
 
     // Control 글꼴 변경
@@ -531,7 +544,7 @@ impl GuiRuntime {
         size: i32,
         bold: bool,
         italic: bool,
-        underline: bool
+        underline: bool,
     ) -> Result<(), String> {
         let hwnd = self.get_control(id)?.hwnd;
 
@@ -561,11 +574,7 @@ impl GuiRuntime {
                 0,
                 0,
                 0,
-                if bold {
-                    700
-                } else {
-                    400
-                },
+                if bold { 700 } else { 400 },
                 italic as u32,
                 underline as u32,
                 0,
@@ -574,7 +583,7 @@ impl GuiRuntime {
                 0,
                 0,
                 0,
-                name.as_ptr()
+                name.as_ptr(),
             );
 
             if font.is_null() {
