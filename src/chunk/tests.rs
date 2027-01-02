@@ -246,7 +246,7 @@ fn existing_opcode_ids_and_operands_are_stable() {
 
 #[test]
 fn unknown_opcodes_are_rejected() {
-    for id in (230u16..=255).chain(285u16..=u16::MAX) {
+    for id in (230u16..=255).chain(299u16..=u16::MAX) {
         assert_eq!(Op::decode(id), Err(format!("unknown opcode {id}")));
     }
 }
@@ -454,11 +454,10 @@ fn extended_decoder_rejects_invalid_bytecode() {
         (vec![255], "truncated extended opcode"),
         (vec![255, 1], "truncated extended opcode"),
         (vec![255, 17, 0], "Invalid extended opcode ID"),
-        (vec![255, 29, 1], "unknown opcode 285"),
+        (vec![255, 43, 1], "unknown opcode 299"),
         (vec![255, 1, 1], "truncated operand"),
     ] {
         chunk.code = bytes;
-
         assert_eq!(
             chunk.decode_at(0),
             Err(expected.into()),
@@ -530,6 +529,32 @@ fn container_opcode_ids_are_stable() {
 
     for (offset, op) in ops.into_iter().enumerate() {
         assert_eq!(Op::decode(274 + (offset as u16)), Ok(op));
+
+        assert!(!op.has_operand());
+    }
+}
+
+#[test]
+fn designer_opcode_ids_are_stable() {
+    let ops = [
+        Op::GuiEventX,
+        Op::GuiEventY,
+        Op::GuiEventButton,
+        Op::GuiEventButtons,
+        Op::GuiEventKey,
+        Op::GuiEventScreenX,
+        Op::GuiEventScreenY,
+        Op::GuiCanvasClear,
+        Op::GuiCanvasLine,
+        Op::GuiCanvasRect,
+        Op::GuiCanvasEllipse,
+        Op::GuiCanvasText,
+        Op::GuiSplitterBind,
+        Op::GuiControlFont,
+    ];
+
+    for (offset, op) in ops.into_iter().enumerate() {
+        assert_eq!(Op::decode(285 + (offset as u16)), Ok(op));
 
         assert!(!op.has_operand());
     }

@@ -534,6 +534,22 @@ impl Vm {
             | GuiRichBackColor => {
                 self.execute_container_gui(opcode)
             }
+            | GuiEventX
+            | GuiEventY
+            | GuiEventButton
+            | GuiEventButtons
+            | GuiEventKey
+            | GuiEventScreenX
+            | GuiEventScreenY
+            | GuiCanvasClear
+            | GuiCanvasLine
+            | GuiCanvasRect
+            | GuiCanvasEllipse
+            | GuiCanvasText
+            | GuiSplitterBind
+            | GuiControlFont => {
+                self.execute_designer_gui(opcode)
+            }
         }
     }
 }

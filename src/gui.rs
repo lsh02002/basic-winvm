@@ -1,4 +1,7 @@
 #[cfg(windows)]
+mod designer;
+
+#[cfg(windows)]
 mod containers;
 
 #[cfg(windows)]
@@ -57,6 +60,7 @@ mod native {
         pub(super) advanced: super::advanced::AdvancedState,
         pub(super) layout: super::layout::LayoutState,
         pub(super) extra_controls: super::extra_controls::ExtraControls,
+        pub(super) designer: super::designer::DesignerState,
     }
 
     fn wide(text: &str) -> Vec<u16> {
@@ -94,6 +98,8 @@ mod native {
                 wc.hInstance = instance;
                 wc.lpfnWndProc = Some(window_proc);
                 wc.lpszClassName = class_name.as_ptr();
+
+                wc.style = CS_DBLCLKS;
 
                 wc.hCursor = LoadCursorW(null_mut(), IDC_ARROW);
 
@@ -175,6 +181,7 @@ mod native {
             self.advanced = Default::default();
             self.layout = Default::default();
             self.extra_controls = Default::default();
+            self.designer = Default::default();
 
             false
         }
@@ -194,12 +201,16 @@ mod native {
             self.advanced = Default::default();
             self.layout = Default::default();
             self.extra_controls = Default::default();
+            self.designer = Default::default();
 
             Ok(())
         }
 
         pub(crate) fn poll_windows<'a>(windows: impl Iterator<Item = &'a Self>) -> bool {
+            let windows: Vec<_> = windows.collect();
+
             let _captures: Vec<_> = windows
+                .iter()
                 .map(|window| super::gui_events::capture(&window.events))
                 .collect();
 
@@ -214,6 +225,13 @@ mod native {
 
                 if message.message == WM_QUIT {
                     return true;
+                }
+
+                // Mouse / Keyboard Event 수집
+                for window in &windows {
+                    if window.capture_input(&message) {
+                        break;
+                    }
                 }
 
                 unsafe {

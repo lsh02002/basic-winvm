@@ -47,6 +47,16 @@ pub(super) fn statement_spec(name: &str) -> Option<(Op, usize)> {
         "GUIRICHFORMAT" => (Op::GuiRichFormat, 7),
         "GUIRICHBACKCOLOR" => (Op::GuiRichBackColor, 2),
 
+        "GUICANVASCLEAR" => (Op::GuiCanvasClear, 2),
+        "GUICANVASLINE" => (Op::GuiCanvasLine, 7),
+        "GUICANVASRECT" => (Op::GuiCanvasRect, 7),
+        "GUICANVASELLIPSE" => (Op::GuiCanvasEllipse, 7),
+        "GUICANVASTEXT" => (Op::GuiCanvasText, 5),
+
+        "GUISPLITTERBIND" => (Op::GuiSplitterBind, 4),
+
+        "GUICONTROLFONT" => (Op::GuiControlFont, 6),
+
         _ => {
             return None;
         }
@@ -90,6 +100,14 @@ pub(super) fn expression_spec(name: &str) -> Option<(Op, usize)> {
         "GUICONTROLEXISTS" => (Op::GuiControlExists, 1),
         "GUICONTROLPARENT" => (Op::GuiControlParent, 1),
         "GUISCROLLGET" => (Op::GuiScrollGet, 1),
+
+        "GUIEVENTX" => (Op::GuiEventX, 0),
+        "GUIEVENTY" => (Op::GuiEventY, 0),
+        "GUIEVENTBUTTON" => (Op::GuiEventButton, 0),
+        "GUIEVENTBUTTONS" => (Op::GuiEventButtons, 0),
+        "GUIEVENTKEY" => (Op::GuiEventKey, 0),
+        "GUIEVENTSCREENX" => (Op::GuiEventScreenX, 0),
+        "GUIEVENTSCREENY" => (Op::GuiEventScreenY, 0),
 
         _ => {
             return None;

@@ -39,6 +39,9 @@ pub(super) enum ControlKind {
     RichTextBox,
     HScrollBar,
     VScrollBar,
+
+    Canvas,
+    Splitter,
 }
 
 impl ControlKind {
@@ -68,6 +71,9 @@ impl ControlKind {
             "RICHTEXTBOX" => Ok(Self::RichTextBox),
             "HSCROLLBAR" => Ok(Self::HScrollBar),
             "VSCROLLBAR" => Ok(Self::VScrollBar),
+
+            "CANVAS" => Ok(Self::Canvas),
+            "SPLITTER" => Ok(Self::Splitter),
 
             _ => Err(format!("Unknown control type: {name}")),
         }
@@ -283,6 +289,10 @@ impl GuiRuntime {
             ControlKind::HScrollBar => ("SCROLLBAR", base),
 
             ControlKind::VScrollBar => ("SCROLLBAR", base | 1),
+
+            ControlKind::Canvas => ("STATIC", base | WS_TABSTOP | WS_BORDER | 0x100),
+
+            ControlKind::Splitter => ("STATIC", base | 0x100),
         };
 
         let class = wide(class)?;
@@ -317,6 +327,15 @@ impl GuiRuntime {
 
             if hwnd.is_null() {
                 return Err(os_error());
+            }
+
+            if matches!(kind, ControlKind::Canvas | ControlKind::Splitter) {
+                if let Err(error) =
+                    super::designer::attach_surface(hwnd, kind == ControlKind::Splitter)
+                {
+                    DestroyWindow(hwnd);
+                    return Err(error);
+                }
             }
 
             if matches!(kind, ControlKind::Panel | ControlKind::GroupBox) {

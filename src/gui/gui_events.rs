@@ -17,6 +17,8 @@ use windows_sys::Win32::{
     },
 };
 
+use super::designer::InputData;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum GuiEventKind {
     Click,
@@ -31,6 +33,12 @@ pub(crate) enum GuiEventKind {
     DateChanged,
     ContextMenu,
     ValueChanged,
+    MouseDown,
+    MouseUp,
+    MouseMove,
+    DoubleClick,
+    KeyDown,
+    KeyUp,
 }
 
 impl GuiEventKind {
@@ -44,6 +52,12 @@ impl GuiEventKind {
             "MENUCLICK" => Ok(Self::MenuClick),
             "TICK" => Ok(Self::Tick),
             "FORMRESIZED" => Ok(Self::FormResized),
+            "MOUSEDOWN" => Ok(Self::MouseDown),
+            "MOUSEUP" => Ok(Self::MouseUp),
+            "MOUSEMOVE" => Ok(Self::MouseMove),
+            "DOUBLECLICK" => Ok(Self::DoubleClick),
+            "KEYDOWN" => Ok(Self::KeyDown),
+            "KEYUP" => Ok(Self::KeyUp),
 
             "TOOLBARCLICK" => Ok(Self::ToolbarClick),
             "DATECHANGED" => Ok(Self::DateChanged),
@@ -81,6 +95,12 @@ enum RawEvent {
         request: u16,
         track: i32,
     },
+
+    Input {
+        child: HWND,
+        event: GuiEventKind,
+        data: InputData,
+    },
 }
 
 #[derive(Default)]
@@ -88,6 +108,7 @@ pub(super) struct QueueState {
     pending: VecDeque<RawEvent>,
     accepting_commands: bool,
     destroyed: bool,
+    last_input: Option<InputData>,
 }
 
 pub(super) type EventQueue = Rc<RefCell<QueueState>>;
@@ -264,6 +285,22 @@ impl GuiRuntime {
             return Err("GUI window is not open".into());
         }
 
+        if matches!(
+            event,
+            GuiEventKind::MouseDown
+                | GuiEventKind::MouseUp
+                | GuiEventKind::MouseMove
+                | GuiEventKind::DoubleClick
+                | GuiEventKind::KeyDown
+                | GuiEventKind::KeyUp
+        ) {
+            if id != 0 {
+                self.get_control(id)?;
+            }
+
+            return Ok(());
+        }
+
         // 0번은 Form 자체의 이벤트
         if id == 0 {
             return if matches!(
@@ -339,7 +376,12 @@ impl GuiRuntime {
 
     pub(crate) fn next_gui_event(&mut self) -> Option<(u16, GuiEventKind)> {
         loop {
-            let raw = self.events.borrow_mut().pending.pop_front()?;
+            let raw = {
+                let mut queue = self.events.borrow_mut();
+                let raw = queue.pending.pop_front()?;
+                queue.last_input = None;
+                raw
+            };
 
             match raw {
                 RawEvent::Closed => {
@@ -484,6 +526,25 @@ impl GuiRuntime {
                         return Some((id, GuiEventKind::ValueChanged));
                     }
                 }
+
+                RawEvent::Input { child, event, data } => {
+                    let id = if self.hwnd == Some(child) {
+                        0
+                    } else {
+                        let Some(id) = self
+                            .controls
+                            .iter()
+                            .find(|(_, c)| c.hwnd == child)
+                            .map(|(&id, _)| id)
+                        else {
+                            continue;
+                        };
+                        id
+                    };
+                    self.handle_splitter_input(id, event, data);
+                    self.events.borrow_mut().last_input = Some(data);
+                    return Some((id, event));
+                }
             }
         }
     }
@@ -524,7 +585,8 @@ impl GuiRuntime {
             .borrow_mut()
             .pending
             .retain(|event| match event {
-                RawEvent::Command { child, .. }
+                RawEvent::Input { child, .. }
+                | RawEvent::Command { child, .. }
                 | RawEvent::Notify { child, .. }
                 | RawEvent::Scroll { child, .. }
                 | RawEvent::Context(child) => !handles.contains(child),
@@ -533,5 +595,95 @@ impl GuiRuntime {
 
                 _ => true,
             });
+    }
+
+    pub(crate) fn event_input(&self) -> Result<InputData, String> {
+        self.events
+            .borrow()
+            .last_input
+            .ok_or("No mouse or keyboard event".into())
+    }
+
+    pub(super) fn capture_input(&self, msg: &MSG) -> bool {
+        let child = msg.hwnd;
+
+        if self.hwnd != Some(child) && !self.controls.values().any(|c| c.hwnd == child) {
+            return false;
+        }
+
+        let (event, button) = match msg.message {
+            WM_LBUTTONDOWN => (GuiEventKind::MouseDown, 1),
+            WM_RBUTTONDOWN => (GuiEventKind::MouseDown, 2),
+            WM_MBUTTONDOWN => (GuiEventKind::MouseDown, 3),
+            WM_LBUTTONUP => (GuiEventKind::MouseUp, 1),
+            WM_RBUTTONUP => (GuiEventKind::MouseUp, 2),
+            WM_MBUTTONUP => (GuiEventKind::MouseUp, 3),
+            WM_LBUTTONDBLCLK => (GuiEventKind::DoubleClick, 1),
+            WM_RBUTTONDBLCLK => (GuiEventKind::DoubleClick, 2),
+            WM_MBUTTONDBLCLK => (GuiEventKind::DoubleClick, 3),
+            WM_MOUSEMOVE => (GuiEventKind::MouseMove, 0),
+            WM_KEYDOWN | WM_SYSKEYDOWN => (GuiEventKind::KeyDown, 0),
+            WM_KEYUP | WM_SYSKEYUP => (GuiEventKind::KeyUp, 0),
+
+            _ => {
+                return true;
+            }
+        };
+
+        let key = matches!(event, GuiEventKind::KeyDown | GuiEventKind::KeyUp);
+
+        let data = InputData {
+            x: if key {
+                0
+            } else {
+                msg.lParam as u16 as i16 as i32
+            },
+
+            y: if key {
+                0
+            } else {
+                ((msg.lParam as usize) >> 16) as u16 as i16 as i32
+            },
+
+            screen_x: msg.pt.x,
+            screen_y: msg.pt.y,
+
+            button,
+
+            buttons: if key { 0 } else { (msg.wParam & 0x0013) as i32 },
+
+            key: if key { msg.wParam as i32 } else { 0 },
+        };
+
+        let mut queue = self.events.borrow_mut();
+
+        if queue.destroyed || !queue.accepting_commands {
+            return true;
+        }
+
+        // 연속 MouseMove 메시지 병합
+        if event == GuiEventKind::MouseMove
+            && matches!(
+                queue.pending.back(),
+
+                Some(RawEvent::Input {
+                    child: previous,
+                    event: GuiEventKind::MouseMove,
+                    ..
+                }) if *previous == child
+            )
+        {
+            queue.pending.pop_back();
+        }
+
+        if queue.pending.len() >= 1024 {
+            queue.pending.pop_front();
+        }
+
+        queue
+            .pending
+            .push_back(RawEvent::Input { child, event, data });
+
+        true
     }
 }

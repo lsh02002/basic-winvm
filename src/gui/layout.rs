@@ -487,4 +487,35 @@ impl GuiRuntime {
 
         Ok(())
     }
+
+    pub(super) fn splitter_dock_info(&self, id: u16) -> Result<(bool, i32, i32), String> {
+        match self.layout.rules.get(&id).copied() {
+            Some(Rule::Dock { side, extent }) => match side {
+                Dock::Left => Ok((true, 1, extent)),
+
+                Dock::Right => Ok((true, -1, extent)),
+
+                Dock::Top => Ok((false, 1, extent)),
+
+                Dock::Bottom => Ok((false, -1, extent)),
+
+                Dock::Fill => Err("Splitter cannot resize Fill".into()),
+            },
+
+            _ => Err("Splitter target must be docked".into()),
+        }
+    }
+
+    pub(super) fn set_dock_extent(&mut self, id: u16, extent: i32) -> Result<(), String> {
+        let Some(Rule::Dock {
+            extent: current, ..
+        }) = self.layout.rules.get_mut(&id)
+        else {
+            return Err("Splitter target must be docked".into());
+        };
+
+        *current = extent;
+
+        self.apply_layout()
+    }
 }

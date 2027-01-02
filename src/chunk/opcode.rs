@@ -361,4 +361,26 @@ define_opcodes! {
     // RichTextBox
     GuiRichFormat       = 283 => false,
     GuiRichBackColor    = 284 => false,
+
+    // Mouse / Keyboard Event
+    GuiEventX           = 285 => false,
+    GuiEventY           = 286 => false,
+    GuiEventButton      = 287 => false,
+    GuiEventButtons     = 288 => false,
+    GuiEventKey         = 289 => false,
+    GuiEventScreenX     = 290 => false,
+    GuiEventScreenY     = 291 => false,
+
+    // Canvas
+    GuiCanvasClear      = 292 => false,
+    GuiCanvasLine       = 293 => false,
+    GuiCanvasRect       = 294 => false,
+    GuiCanvasEllipse    = 295 => false,
+    GuiCanvasText       = 296 => false,
+
+    // Splitter
+    GuiSplitterBind     = 297 => false,
+
+    // Control Font
+    GuiControlFont      = 298 => false,
 }

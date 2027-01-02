@@ -168,6 +168,7 @@ impl GuiRuntime {
             self.forget_layout(id);
             self.forget_advanced_control(id);
             self.forget_extra_control(id);
+            self.forget_designer_control(id);
         }
 
         Ok((ids, commands))

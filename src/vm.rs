@@ -22,6 +22,7 @@ mod console;
 mod container_gui;
 mod control_flow;
 mod database;
+mod designer_gui;
 mod errors;
 mod exception;
 mod execution;
