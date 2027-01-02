@@ -14,7 +14,7 @@ pub use modern::compile;
 use modern::Modern;
 
 mod modules;
-pub use modules::compile_file;
+pub use modules::{compile_file, compile_file_diagnostic, CompileDiagnostic};
 
 mod console;
 mod control_flow;

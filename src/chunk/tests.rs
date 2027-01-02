@@ -246,7 +246,7 @@ fn existing_opcode_ids_and_operands_are_stable() {
 
 #[test]
 fn unknown_opcodes_are_rejected() {
-    for id in (230u16..=255).chain(314u16..=u16::MAX) {
+    for id in (230u16..=255).chain(318u16..=u16::MAX) {
         assert_eq!(Op::decode(id), Err(format!("unknown opcode {id}")));
     }
 }
@@ -454,7 +454,7 @@ fn extended_decoder_rejects_invalid_bytecode() {
         (vec![255], "truncated extended opcode"),
         (vec![255, 1], "truncated extended opcode"),
         (vec![255, 17, 0], "Invalid extended opcode ID"),
-        (vec![255, 58, 1], "unknown opcode 314"),
+        (vec![255, 62, 1], "unknown opcode 318"),
         (vec![255, 1, 1], "truncated operand"),
     ] {
         chunk.code = bytes;

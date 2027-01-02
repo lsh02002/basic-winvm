@@ -41,6 +41,7 @@ mod studio;
 mod studio_project;
 mod system;
 mod task;
+mod studio_diagnostics;
 
 #[cfg(windows)]
 mod gui_event;

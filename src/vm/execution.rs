@@ -1,5 +1,5 @@
 // Execution loop and exhaustive opcode dispatch.
-use super::{io, BufRead, ExceptionRecord, Op, Vm, VmStatus, Write};
+use super::{ io, BufRead, ExceptionRecord, Op, Vm, VmStatus, Write };
 
 impl Vm {
     pub fn run(&mut self, out: &mut impl Write) -> Result<(), String> {
@@ -11,7 +11,7 @@ impl Vm {
     pub fn run_with_input(
         &mut self,
         input: &mut impl BufRead,
-        out: &mut impl Write,
+        out: &mut impl Write
     ) -> Result<(), String> {
         self.run_until_stop(input, out)?;
         Ok(())
@@ -20,7 +20,7 @@ impl Vm {
     pub fn run_until_stop(
         &mut self,
         input: &mut impl BufRead,
-        out: &mut impl Write,
+        out: &mut impl Write
     ) -> Result<VmStatus, String> {
         let result = self.run_loop(input, out);
 
@@ -40,7 +40,7 @@ impl Vm {
     pub fn run_loop(
         &mut self,
         input: &mut impl BufRead,
-        out: &mut impl Write,
+        out: &mut impl Write
     ) -> Result<VmStatus, String> {
         self.instruction_starts.as_ref().map_err(|e| e.clone())?;
 
@@ -53,9 +53,7 @@ impl Vm {
             }
 
             if self.stack.is_empty() && self.fn_stack.is_empty() {
-                let is_statement_start = self
-                    .chunk
-                    .statements
+                let is_statement_start = self.chunk.statements
                     .binary_search_by_key(&self.ip, |statement| statement.start)
                     .is_ok();
 
@@ -76,9 +74,11 @@ impl Vm {
                     let is_line_start =
                         offset == 0 || self.chunk.lines.get(offset - 1).copied() != Some(line);
 
-                    let is_implicit_halt = self.chunk.decode_at(offset).is_ok_and(|instruction| {
-                        instruction.op == Op::Halt && instruction.next == self.chunk.code.len()
-                    });
+                    let is_implicit_halt = self.chunk
+                        .decode_at(offset)
+                        .is_ok_and(|instruction| {
+                            instruction.op == Op::Halt && instruction.next == self.chunk.code.len()
+                        });
 
                     if is_line_start && !is_implicit_halt {
                         self.write_text(out, &format!("[{line}]"))?;
@@ -107,23 +107,27 @@ impl Vm {
                     if self.chunk.modern {
                         let propagated = self.propagating_exception.take();
 
-                        let explicit_throw = self
-                            .chunk
+                        let explicit_throw = self.chunk
                             .decode_at(offset)
                             .is_ok_and(|instruction| instruction.op == Op::Throw);
 
-                        let catchable = e != "Interrupted"
-                            || explicit_throw
-                            || propagated.is_some()
-                            || is_resumed_failure;
+                        let catchable =
+                            e != "Interrupted" ||
+                            explicit_throw ||
+                            propagated.is_some() ||
+                            is_resumed_failure;
 
                         if catchable {
-                            let exception =
-                                propagated.unwrap_or(ExceptionRecord { message: e, offset });
+                            let exception = propagated.unwrap_or(ExceptionRecord {
+                                message: e,
+                                offset,
+                            });
 
                             self.last_error_code = crate::builtins::error_code(&exception.message);
-                            self.last_error_line =
-                                self.chunk.lines.get(exception.offset).copied().unwrap_or(0);
+                            self.last_error_line = self.chunk.lines
+                                .get(exception.offset)
+                                .copied()
+                                .unwrap_or(0);
 
                             match self.dispatch_exception(exception)? {
                                 None => {
@@ -147,8 +151,7 @@ impl Vm {
                     }
 
                     // 이하 기존 오류 처리 코드 유지
-                    let offset = self
-                        .fn_stack
+                    let offset = self.fn_stack
                         .first()
                         .filter(|frame| !frame.modern)
                         .map(|frame| frame.call_site)
@@ -156,8 +159,7 @@ impl Vm {
 
                     self.fn_stack.clear();
 
-                    let opcode = self
-                        .chunk
+                    let opcode = self.chunk
                         .decode_at(offset)
                         .ok()
                         .map(|instruction| instruction.op);
@@ -171,10 +173,11 @@ impl Vm {
                     if let Some(handler) = self.error_handler {
                         // 오류 처리 루틴에서 발생한 오류는
                         // 다시 처리하지 않음
-                        if self.error_frame.is_none()
-                            && e != "Interrupted"
-                            && opcode.is_some()
-                            && offset < self.chunk.lines.len()
+                        if
+                            self.error_frame.is_none() &&
+                            e != "Interrupted" &&
+                            opcode.is_some() &&
+                            offset < self.chunk.lines.len()
                         {
                             let frame = self.make_error_frame(offset, e.clone());
 
@@ -190,11 +193,13 @@ impl Vm {
 
                     let line = self.chunk.lines.get(offset).copied().unwrap_or(0);
 
-                    return Err(format!(
-                        "line {line} (byte {offset}, \
+                    return Err(
+                        format!(
+                            "line {line} (byte {offset}, \
                         opcode {opcode:?}, \
                         stack depth {stack_depth}): {e}"
-                    ));
+                        )
+                    );
                 }
             };
 
@@ -259,7 +264,7 @@ impl Vm {
     pub(super) fn step(
         &mut self,
         input: &mut impl BufRead,
-        out: &mut impl Write,
+        out: &mut impl Write
     ) -> Result<VmStatus, String> {
         use Op::*;
 
@@ -568,6 +573,9 @@ impl Vm {
             | GuiEditorIndent
             | GuiEditorLockClose => {
                 self.execute_studio_project(opcode)
+            }
+            StudioCheckDiagnostics | GuiEditorGutter | GuiEditorGotoLine | GuiEditorLineCount => {
+                self.execute_studio_diagnostics(opcode)
             }
         }
     }

@@ -400,4 +400,8 @@ define_opcodes! {
     GuiEditorReplaceAll = 311 => false,
     GuiEditorIndent = 312 => false,
     GuiEditorLockClose = 313 => false,
+    StudioCheckDiagnostics = 314 => false,
+    GuiEditorGutter = 315 => false,
+    GuiEditorGotoLine = 316 => false,
+    GuiEditorLineCount = 317 => false,
 }
