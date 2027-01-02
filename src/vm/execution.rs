@@ -580,6 +580,21 @@ impl Vm {
             }
             StudioDebugStart | StudioDebugCommand | StudioDebugPoll | StudioDebugStop
             | GuiEditorCurrentLine => self.execute_studio_debugger(opcode),
+            GuiComponentDefine
+            | GuiComponentAdd
+            | GuiComponentLayout
+            | GuiComponentOptions
+            | GuiComponentItem
+            | GuiComponentColumn
+            | GuiComponentValue
+            | GuiComponentSave
+            | GuiComponentLoad
+            | GuiComponentDrop
+            | GuiComponentMount
+            | GuiComponentId
+            | GuiComponentWidth
+            | GuiComponentHeight
+            | GuiComponentDescribe => self.execute_components(opcode),
         }
     }
 }

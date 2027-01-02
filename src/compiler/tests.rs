@@ -382,3 +382,37 @@ fn modern_form_designer_v7_compiles() {
     let chunk = compile(include_str!("../../examples/modern/form_designer_v7.bas")).unwrap();
     assert!(chunk.disassemble().is_ok());
 }
+
+#[test]
+fn reusable_component_commands_compile() {
+    let source = r#"
+Dim rows As List = New List()
+GuiComponentDefine("Card", 300, 180)
+GuiComponentAdd("Card", 0, 1, "Submit", "Button", "OK", 10, 10, 80, 30)
+GuiComponentLayout("Card", "Submit", "Anchor", "Right,Bottom")
+GuiComponentOptions("Card", "Submit", True, True)
+GuiComponentDescribe("Card", rows)
+Dim controlId As Integer = GuiComponentId("Card", 100, "Submit")
+Dim w As Integer = GuiComponentWidth("Card")
+Dim h As Integer = GuiComponentHeight("Card")
+GuiComponentDrop("Card")
+"#;
+    assert!(compile(source).is_ok());
+}
+
+#[test]
+fn modern_form_designer_v8_compiles() {
+    let chunk = compile(include_str!("../../examples/modern/form_designer_v8.bas")).unwrap();
+    assert!(chunk.disassemble().is_ok());
+}
+
+#[test]
+fn reusable_component_examples_compile() {
+    for source in [
+        include_str!("../../examples/modern/components_reuse.bas"),
+        include_str!("../../examples/modern/components_define.bas"),
+    ] {
+        let chunk = compile(source).unwrap();
+        assert!(chunk.disassemble().is_ok());
+    }
+}

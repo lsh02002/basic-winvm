@@ -164,3 +164,28 @@ fn jump_to_extended_instruction_boundary() {
 
     assert_eq!(step(&mut vm), VmStatus::Halted);
 }
+
+#[test]
+fn component_template_apis_execute_without_native_windows() {
+    let source = r#"
+Dim rows As List = New List()
+GuiComponentDefine("Card", 300, 180)
+GuiComponentAdd("Card", 0, 1, "Submit", "Button", "OK", 10, 10, 80, 30)
+GuiComponentDescribe("Card", rows)
+Print GuiComponentId("Card", 100, "Submit")
+Print GuiComponentId("Card", 500, "Submit")
+Print GuiComponentWidth("Card")
+Print rows.Get(0)
+GuiComponentDrop("Card")
+"#;
+    let chunk = crate::compiler::compile(source).unwrap();
+    let mut vm = super::Vm::new(&chunk);
+    let mut output = Vec::new();
+    vm.run_with_input(&mut std::io::Cursor::new(Vec::<u8>::new()), &mut output)
+        .unwrap();
+    let text = String::from_utf8(output).unwrap();
+    assert!(text.contains("101"));
+    assert!(text.contains("501"));
+    assert!(text.contains("300"));
+    assert!(text.contains("SUBMIT"));
+}

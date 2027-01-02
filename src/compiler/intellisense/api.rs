@@ -1,6 +1,81 @@
 // API names derived from the registered compiler specifications.
 pub(super) const API: &[(&str, &str, &str)] = &[
     (
+        "GuiComponentDefine",
+        "Component API",
+        "GuiComponentDefine(name, width, height)",
+    ),
+    (
+        "GuiComponentAdd",
+        "Component API",
+        "GuiComponentAdd(name, parentOffset, offset, part, kind, text, x, y, width, height)",
+    ),
+    (
+        "GuiComponentLayout",
+        "Component API",
+        "GuiComponentLayout(name, part, mode, value)",
+    ),
+    (
+        "GuiComponentOptions",
+        "Component API",
+        "GuiComponentOptions(name, part, enabled, visible)",
+    ),
+    (
+        "GuiComponentItem",
+        "Component API",
+        "GuiComponentItem(name, part, text)",
+    ),
+    (
+        "GuiComponentColumn",
+        "Component API",
+        "GuiComponentColumn(name, part, caption, width)",
+    ),
+    (
+        "GuiComponentValue",
+        "Component API",
+        "GuiComponentValue(name, part, value)",
+    ),
+    (
+        "GuiComponentSave",
+        "Component API",
+        "GuiComponentSave(name, path)",
+    ),
+    (
+        "GuiComponentLoad",
+        "Component API",
+        "GuiComponentLoad(name, path)",
+    ),
+    (
+        "GuiComponentDrop",
+        "Component API",
+        "GuiComponentDrop(name)",
+    ),
+    (
+        "GuiComponentMount",
+        "Component API",
+        "GuiComponentMount(name, parent, base, x, y)",
+    ),
+    (
+        "GuiComponentId",
+        "Component API",
+        "GuiComponentId(name, base, part)",
+    ),
+    (
+        "GuiComponentWidth",
+        "Component API",
+        "GuiComponentWidth(name)",
+    ),
+    (
+        "GuiComponentHeight",
+        "Component API",
+        "GuiComponentHeight(name)",
+    ),
+    (
+        "GuiComponentDescribe",
+        "Component API",
+        "GuiComponentDescribe(name, results)",
+    ),
+    (
         "StudioDebugStart",
         "Debugger",
         "StudioDebugStart(path, breakpoints)",

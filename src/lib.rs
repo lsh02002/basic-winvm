@@ -1,6 +1,7 @@
 pub mod builtins;
 pub mod chunk;
 pub mod compiler;
+mod components;
 pub mod database;
 pub mod editor;
 pub mod fileio;

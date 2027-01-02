@@ -5,6 +5,9 @@ mod studio_gutter;
 mod studio_intellisense;
 
 #[cfg(windows)]
+mod component_mount;
+
+#[cfg(windows)]
 mod studio_project;
 
 #[cfg(windows)]

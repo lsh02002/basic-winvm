@@ -73,6 +73,18 @@ pub(super) fn statement_spec(name: &str) -> Option<(Op, usize)> {
         "STUDIODEBUGSTART" => (Op::StudioDebugStart, 2),
         "STUDIODEBUGCOMMAND" => (Op::StudioDebugCommand, 1),
         "STUDIODEBUGSTOP" => (Op::StudioDebugStop, 0),
+        "GUICOMPONENTDEFINE" => (Op::GuiComponentDefine, 3),
+        "GUICOMPONENTADD" => (Op::GuiComponentAdd, 10),
+        "GUICOMPONENTLAYOUT" => (Op::GuiComponentLayout, 4),
+        "GUICOMPONENTOPTIONS" => (Op::GuiComponentOptions, 4),
+        "GUICOMPONENTITEM" => (Op::GuiComponentItem, 3),
+        "GUICOMPONENTCOLUMN" => (Op::GuiComponentColumn, 4),
+        "GUICOMPONENTVALUE" => (Op::GuiComponentValue, 3),
+        "GUICOMPONENTSAVE" => (Op::GuiComponentSave, 2),
+        "GUICOMPONENTLOAD" => (Op::GuiComponentLoad, 2),
+        "GUICOMPONENTDROP" => (Op::GuiComponentDrop, 1),
+        "GUICOMPONENTMOUNT" => (Op::GuiComponentMount, 5),
+        "GUICOMPONENTDESCRIBE" => (Op::GuiComponentDescribe, 2),
 
         _ => {
             return None;
@@ -141,6 +153,9 @@ pub(super) fn expression_spec(name: &str) -> Option<(Op, usize)> {
         "GUIEDITORSUGGEST" => (Op::GuiEditorSuggest, 4),
         "STUDIODEBUGPOLL" => (Op::StudioDebugPoll, 1),
         "GUIEDITORCURRENTLINE" => (Op::GuiEditorCurrentLine, 1),
+        "GUICOMPONENTID" => (Op::GuiComponentId, 3),
+        "GUICOMPONENTWIDTH" => (Op::GuiComponentWidth, 1),
+        "GUICOMPONENTHEIGHT" => (Op::GuiComponentHeight, 1),
 
         _ => {
             return None;

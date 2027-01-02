@@ -18,6 +18,7 @@ mod basic_event;
 mod call_frame;
 mod closure;
 mod collection;
+mod components;
 mod console;
 mod container_gui;
 mod control_flow;
@@ -152,6 +153,7 @@ struct EventDispatch {
 pub struct Vm {
     debugger: Option<debugger::Debugger>,
     debug_client: Option<debugger::DebugClient>,
+    components: crate::components::Library,
     chunk: Chunk,
     ip: usize,
     instruction_start: usize,
@@ -262,6 +264,7 @@ impl Vm {
         Self {
             debugger: None,
             debug_client: None,
+            components: crate::components::Library::default(),
             chunk: chunk.clone(),
             ip: 0,
             instruction_start: 0,
