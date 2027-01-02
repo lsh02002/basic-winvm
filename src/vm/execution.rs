@@ -218,6 +218,7 @@ impl Vm {
                 }
 
                 VmStatus::Halted => {
+                    self.gui.close()?;
                     self.files.close_all()?;
 
                     if self.graphics.is_some() {
@@ -235,6 +236,8 @@ impl Vm {
                 }
 
                 VmStatus::SystemExit => {
+                    self.gui.close()?;
+                    
                     self.files.close_all()?;
                     self.leave_raw_mode()?;
                     self.graphics = None;
@@ -375,6 +378,7 @@ impl Vm {
             | ListInsert => self.execute_collection(opcode),
             MakeClosure | CallClosure | NullClosure => self.execute_closure(opcode),
             SpawnTask | AwaitTask | DelayTask | NullTask | Discard => self.execute_task(opcode),
+            GuiOpen | GuiRun | GuiClose | GuiPoll | GuiIsOpen => { self.execute_gui(opcode) }
         }
     }
 }

@@ -146,11 +146,19 @@ fn existing_opcode_ids_and_operands_are_stable() {
         (Op::ListContains, false),
         (Op::DictionaryContainsKey, false),
         (Op::ListInsert, false),
-        (Op::SpawnTask, true),
-        (Op::AwaitTask, false),
-        (Op::DelayTask, false),
-        (Op::NullTask, false),
-        (Op::Discard, false),
+        (Op::MakeClosure, true), // 141
+        (Op::CallClosure, true), // 142
+        (Op::NullClosure, false), // 143
+        (Op::SpawnTask, true), // 144
+        (Op::AwaitTask, false), // 145
+        (Op::DelayTask, false), // 146
+        (Op::NullTask, false), // 147
+        (Op::Discard, false), // 148
+        (Op::GuiOpen, false), // 149
+        (Op::GuiRun, false), // 150
+        (Op::GuiClose, false), // 151
+        (Op::GuiPoll, false), // 152
+        (Op::GuiIsOpen, false), // 153
     ];
 
     for (id, &(op, has_operand)) in expected.iter().enumerate() {
@@ -162,7 +170,7 @@ fn existing_opcode_ids_and_operands_are_stable() {
 
 #[test]
 fn unknown_opcodes_are_rejected() {
-    for byte in 149u8..=255 {
+    for byte in 154u8..=255 {
         assert_eq!(Op::decode(byte), Err(format!("unknown opcode {byte}")));
     }
 }

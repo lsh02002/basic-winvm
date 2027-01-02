@@ -95,6 +95,39 @@ impl Compiler {
                 self.emit(Op::AwaitTask);
                 self.emit(Op::Discard);
             }
+            Ident(name) if self.modern.is_some() && name == "GUIOPEN" => {
+                self.expect(LParen)?;
+
+                self.expression(1)?;
+                self.expect(Comma)?;
+
+                self.expression(1)?;
+                self.expect(Comma)?;
+
+                self.expression(1)?;
+
+                self.expect(RParen)?;
+
+                self.emit(Op::GuiOpen);
+            }
+            Ident(name) if self.modern.is_some() && name == "GUIRUN" => {
+                self.expect(LParen)?;
+                self.expect(RParen)?;
+
+                self.emit(Op::GuiRun);
+            }
+            Ident(name) if self.modern.is_some() && name == "GUICLOSE" => {
+                self.expect(LParen)?;
+                self.expect(RParen)?;
+
+                self.emit(Op::GuiClose);
+            }
+            Ident(name) if self.modern.is_some() && name == "GUIPOLL" => {
+                self.expect(LParen)?;
+                self.expect(RParen)?;
+
+                self.emit(Op::GuiPoll);
+            }
             Ident(name) => self.assignment(name)?,
             Print => self.print_statement()?,
             Goto => {

@@ -1,0 +1,230 @@
+#[cfg(windows)]
+mod native {
+    use std::{ io, mem::zeroed, ptr::{ null, null_mut }, sync::OnceLock, thread, time::Duration };
+
+    use windows_sys::Win32::{
+        Foundation::{ HWND, LPARAM, LRESULT, WPARAM },
+        Graphics::Gdi::{ GetSysColorBrush, COLOR_WINDOW },
+        System::LibraryLoader::GetModuleHandleW,
+        UI::WindowsAndMessaging::*,
+    };
+
+    static WINDOW_CLASS: OnceLock<Result<(), String>> = OnceLock::new();
+
+    const CLASS_NAME: &str = "BasicWinVmWindow";
+
+    #[derive(Default)]
+    pub(crate) struct GuiRuntime {
+        hwnd: Option<HWND>,
+    }
+
+    fn wide(text: &str) -> Vec<u16> {
+        text.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    fn os_error() -> String {
+        io::Error::last_os_error().to_string()
+    }
+
+    unsafe extern "system" fn window_proc(
+        hwnd: HWND,
+        message: u32,
+        wparam: WPARAM,
+        lparam: LPARAM
+    ) -> LRESULT {
+        unsafe { DefWindowProcW(hwnd, message, wparam, lparam) }
+    }
+
+    fn register_window_class() -> Result<(), String> {
+        WINDOW_CLASS.get_or_init(|| {
+            unsafe {
+                let instance = GetModuleHandleW(null());
+
+                if instance.is_null() {
+                    return Err(os_error());
+                }
+
+                let class_name = wide(CLASS_NAME);
+
+                let mut wc: WNDCLASSW = zeroed();
+
+                wc.hInstance = instance;
+                wc.lpfnWndProc = Some(window_proc);
+                wc.lpszClassName = class_name.as_ptr();
+
+                wc.hCursor = LoadCursorW(null_mut(), IDC_ARROW);
+
+                wc.hbrBackground = GetSysColorBrush(COLOR_WINDOW);
+
+                if RegisterClassW(&wc) == 0 {
+                    return Err(os_error());
+                }
+
+                Ok(())
+            }
+        }).clone()
+    }
+
+    impl GuiRuntime {
+        pub(crate) fn open(&mut self, title: &str, width: i32, height: i32) -> Result<(), String> {
+            if self.is_open() {
+                return Err("A GUI window is already open".into());
+            }
+
+            if title.contains('\0') {
+                return Err("Invalid window title".into());
+            }
+
+            register_window_class()?;
+
+            let class_name = wide(CLASS_NAME);
+            let title = wide(title);
+
+            unsafe {
+                let instance = GetModuleHandleW(null());
+
+                if instance.is_null() {
+                    return Err(os_error());
+                }
+
+                let hwnd = CreateWindowExW(
+                    0,
+                    class_name.as_ptr(),
+                    title.as_ptr(),
+                    WS_OVERLAPPEDWINDOW,
+                    CW_USEDEFAULT,
+                    CW_USEDEFAULT,
+                    width,
+                    height,
+                    null_mut(),
+                    null_mut(),
+                    instance,
+                    null()
+                );
+
+                if hwnd.is_null() {
+                    return Err(os_error());
+                }
+
+                self.hwnd = Some(hwnd);
+
+                ShowWindow(hwnd, SW_SHOW);
+            }
+
+            Ok(())
+        }
+
+        pub(crate) fn is_open(&mut self) -> bool {
+            if let Some(hwnd) = self.hwnd {
+                if (unsafe { IsWindow(hwnd) }) != 0 {
+                    return true;
+                }
+            }
+
+            self.hwnd = None;
+
+            false
+        }
+
+        pub(crate) fn close(&mut self) -> Result<(), String> {
+            if self.is_open() {
+                if let Some(hwnd) = self.hwnd {
+                    if (unsafe { DestroyWindow(hwnd) }) == 0 {
+                        return Err(os_error());
+                    }
+                }
+            }
+
+            self.hwnd = None;
+
+            Ok(())
+        }
+
+        pub(crate) fn poll(&mut self) -> Result<(), String> {
+            for _ in 0..64 {
+                if !self.is_open() {
+                    break;
+                }
+
+                let Some(hwnd) = self.hwnd else {
+                    break;
+                };
+
+                let mut message: MSG = unsafe { zeroed() };
+
+                let received = unsafe { PeekMessageW(&mut message, hwnd, 0, 0, PM_REMOVE) };
+
+                if received == 0 {
+                    break;
+                }
+
+                if message.message == WM_QUIT {
+                    self.close()?;
+                    break;
+                }
+
+                unsafe {
+                    TranslateMessage(&message);
+                    DispatchMessageW(&message);
+                }
+            }
+
+            self.is_open();
+
+            Ok(())
+        }
+
+        pub(crate) fn run(&mut self) -> Result<(), String> {
+            while self.is_open() {
+                self.poll()?;
+
+                if self.is_open() {
+                    thread::sleep(Duration::from_millis(8));
+                }
+            }
+
+            Ok(())
+        }
+    }
+
+    impl Drop for GuiRuntime {
+        fn drop(&mut self) {
+            let _ = self.close();
+        }
+    }
+}
+
+#[cfg(not(windows))]
+mod native {
+    #[derive(Default)]
+    pub(crate) struct GuiRuntime;
+
+    impl GuiRuntime {
+        pub(crate) fn open(
+            &mut self,
+            _title: &str,
+            _width: i32,
+            _height: i32
+        ) -> Result<(), String> {
+            Err("Windows GUI is only available on Windows".into())
+        }
+
+        pub(crate) fn is_open(&mut self) -> bool {
+            false
+        }
+
+        pub(crate) fn close(&mut self) -> Result<(), String> {
+            Ok(())
+        }
+
+        pub(crate) fn poll(&mut self) -> Result<(), String> {
+            Ok(())
+        }
+
+        pub(crate) fn run(&mut self) -> Result<(), String> {
+            Ok(())
+        }
+    }
+}
+
+pub(crate) use native::GuiRuntime;

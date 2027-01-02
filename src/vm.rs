@@ -32,6 +32,7 @@ mod exception;
 mod collection;
 mod closure;
 mod task;
+mod gui;
 
 const MEMORY_SIZE: usize = 1024 * 1024;
 const DEFAULT_SEGMENT: u16 = 0x1000;
@@ -167,6 +168,7 @@ pub struct Vm {
     tasks: Vec<task::TaskState>,
     active_task: usize,
     task_resume_error: Option<(usize, String)>,
+    gui: crate::gui::GuiRuntime,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -263,6 +265,7 @@ impl Vm {
             tasks: vec![task::TaskState::Running],
             active_task: 0,
             task_resume_error: None,
+            gui: crate::gui::GuiRuntime::default(),
         }
     }
 }

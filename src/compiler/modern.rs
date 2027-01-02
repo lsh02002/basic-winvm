@@ -139,7 +139,19 @@ fn check_name(name: &str) -> Result<(), String> {
     if
         matches!(
             name,
-            "LIST" | "DICTIONARY" | "CLOSURE" | "LAMBDA" | "ASYNC" | "AWAIT" | "TASK" | "DELAY"
+            "LIST" |
+                "DICTIONARY" |
+                "CLOSURE" |
+                "LAMBDA" |
+                "ASYNC" |
+                "AWAIT" |
+                "TASK" |
+                "DELAY" |
+                "GUIOPEN" |
+                "GUIRUN" |
+                "GUICLOSE" |
+                "GUIPOLL" |
+                "GUIISOPEN"
         ) ||
         name.starts_with("FN") ||
         crate::builtins::lookup(name).is_some() ||

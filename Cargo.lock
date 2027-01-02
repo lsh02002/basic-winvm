@@ -25,6 +25,7 @@ dependencies = [
  "crossterm",
  "font8x8",
  "minifb",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

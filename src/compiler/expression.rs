@@ -25,6 +25,12 @@ impl Compiler {
             Ident(name) if self.modern.is_some() && name == "LAMBDA" => {
                 self.modern_lambda()?;
             }
+            Ident(name) if self.modern.is_some() && name == "GUIISOPEN" => {
+                self.expect(LParen)?;
+                self.expect(RParen)?;
+
+                self.emit(Op::GuiIsOpen);
+            }
             Ident(name) => {
                 let name = self.modern_qualified_name(name)?;
                 if self.modern.is_some() && self.peek() == &Token::Dot {

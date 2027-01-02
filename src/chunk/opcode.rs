@@ -175,4 +175,10 @@ define_opcodes! {
     DelayTask = 146 => false,
     NullTask  = 147 => false,
     Discard   = 148 => false,
+
+    GuiOpen   = 149 => false,
+    GuiRun    = 150 => false,
+    GuiClose  = 151 => false,
+    GuiPoll   = 152 => false,
+    GuiIsOpen = 153 => false,
 }

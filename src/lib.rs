@@ -9,6 +9,7 @@ pub mod graphics;
 pub mod fileio;
 pub mod music;
 pub mod vm;
+pub mod gui;
 
 pub fn interpret(source: &str, out: &mut impl std::io::Write) -> Result<(), String> {
     let chunk = compiler::compile(source)?;
