@@ -1,4 +1,4 @@
-use super::{ Compiler, Op, Token };
+use super::{Compiler, Op, Token};
 
 #[derive(Clone, Copy)]
 pub(super) struct DbCallSpec {
@@ -83,7 +83,10 @@ impl Compiler {
         self.expect(Token::RParen)?;
 
         if argc < call.min_args {
-            return Err(format!("Expected at least {} database arguments", call.min_args));
+            return Err(format!(
+                "Expected at least {} database arguments",
+                call.min_args
+            ));
         }
 
         if call.opcode.has_operand() {

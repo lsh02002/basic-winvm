@@ -13,10 +13,8 @@ impl TempDir {
     fn new() -> Self {
         loop {
             let id = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
-            let path = std::env::temp_dir().join(format!(
-                "basic-winvm-fileio-{}-{id}",
-                std::process::id()
-            ));
+            let path = std::env::temp_dir()
+                .join(format!("basic-winvm-fileio-{}-{id}", std::process::id()));
 
             match fs::create_dir(&path) {
                 Ok(()) => return Self(path),
@@ -27,7 +25,11 @@ impl TempDir {
     }
 
     fn path(&self, name: &str) -> String {
-        self.0.join(name).to_str().expect("UTF-8 test path").to_owned()
+        self.0
+            .join(name)
+            .to_str()
+            .expect("UTF-8 test path")
+            .to_owned()
     }
 }
 
@@ -139,16 +141,25 @@ fn filesystem_operations() {
     fs::create_dir(dir.path("subdir")).unwrap();
     let mut files = FileTable::default();
 
-    assert_eq!(files.list_files(&dir.path("*.txt")), Ok(vec!["ONE.TXT".into()]));
+    assert_eq!(
+        files.list_files(&dir.path("*.txt")),
+        Ok(vec!["ONE.TXT".into()])
+    );
     assert_eq!(
         files.list_files(&dir.path("*.*")),
         Ok(vec!["ONE.TXT".into(), "note.md".into(), "subdir/".into()])
     );
     files.open(&original, 1, 0).unwrap();
     assert_eq!(files.kill(&original), Err("File already open".into()));
-    assert_eq!(files.rename(&original, &destination), Err("File already open".into()));
+    assert_eq!(
+        files.rename(&original, &destination),
+        Err("File already open".into())
+    );
     files.close(1).unwrap();
-    assert_eq!(files.rename(&original, &dir.path("note.md")), Err("File already exists".into()));
+    assert_eq!(
+        files.rename(&original, &dir.path("note.md")),
+        Err("File already exists".into())
+    );
     files.rename(&original, &destination).unwrap();
     assert_eq!(fs::read_to_string(&destination).unwrap(), "data");
     files.kill(&destination).unwrap();

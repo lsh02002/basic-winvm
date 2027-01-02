@@ -1,4 +1,4 @@
-use super::{ Binding, Compiler, HashMap, Op, Token, UserFunction, LOCAL_SLOT, key };
+use super::{key, Binding, Compiler, HashMap, Op, Token, UserFunction, LOCAL_SLOT};
 
 impl Compiler {
     // Lambda(param As Type, ...) As Type => expression
@@ -30,12 +30,15 @@ impl Compiler {
 
                 let slot = LOCAL_SLOT | (parameter_types.len() as u32);
 
-                self.insert_binding(&name, Binding {
-                    slot,
-                    kind,
-                    array: false,
-                    read_only: true,
-                });
+                self.insert_binding(
+                    &name,
+                    Binding {
+                        slot,
+                        kind,
+                        array: false,
+                        read_only: true,
+                    },
+                );
 
                 parameter_types.push(kind);
 
@@ -74,11 +77,11 @@ impl Compiler {
         // 배열 및 매개변수에 의해 가려진 변수 제외
         let mut captures: Vec<_> = visible
             .into_iter()
-            .filter(|(name, binding)| { !binding.array && !parameters.contains_key(name) })
+            .filter(|(name, binding)| !binding.array && !parameters.contains_key(name))
             .collect();
 
         // 캡처 순서를 일정하게 유지
-        captures.sort_by(|a, b| { a.0.cmp(&b.0) });
+        captures.sort_by(|a, b| a.0.cmp(&b.0));
 
         if captures.len() + parameter_types.len() > 255 {
             return Err("Too many lambda captures and parameters".into());
@@ -92,12 +95,15 @@ impl Compiler {
         for (i, (name, binding)) in captures.iter().enumerate() {
             types.push(binding.kind);
 
-            scope.insert(name.clone(), Binding {
-                slot: LOCAL_SLOT | (i as u32),
-                kind: binding.kind,
-                array: false,
-                read_only: true,
-            });
+            scope.insert(
+                name.clone(),
+                Binding {
+                    slot: LOCAL_SLOT | (i as u32),
+                    kind: binding.kind,
+                    array: false,
+                    read_only: true,
+                },
+            );
         }
 
         let capture_count = types.len();
@@ -156,7 +162,10 @@ impl Compiler {
         }
 
         // Closure 생성
-        self.emit_arg(Op::MakeClosure, ((slot as u32) << 8) | (capture_count as u32));
+        self.emit_arg(
+            Op::MakeClosure,
+            ((slot as u32) << 8) | (capture_count as u32),
+        );
 
         Ok(())
     }

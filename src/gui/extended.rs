@@ -1,19 +1,18 @@
-use super::{ native::GuiRuntime, controls::ControlKind };
+use super::{controls::ControlKind, native::GuiRuntime};
 
-use std::{ collections::{ HashMap, HashSet }, io, mem::size_of, ptr::null_mut };
+use std::{
+    collections::{HashMap, HashSet},
+    io,
+    mem::size_of,
+    ptr::null_mut,
+};
 
-use windows_sys::Win32::{
-    UI::{
-        Controls::{
-            InitCommonControlsEx,
-            INITCOMMONCONTROLSEX,
-            ICC_PROGRESS_CLASS,
-            PBM_SETPOS,
-            PBM_GETPOS,
-            PBM_SETRANGE32,
-        },
-        WindowsAndMessaging::*,
+use windows_sys::Win32::UI::{
+    Controls::{
+        InitCommonControlsEx, ICC_PROGRESS_CLASS, INITCOMMONCONTROLSEX, PBM_GETPOS, PBM_SETPOS,
+        PBM_SETRANGE32,
     },
+    WindowsAndMessaging::*,
 };
 
 #[derive(Default)]
@@ -221,7 +220,7 @@ impl GuiRuntime {
         &mut self,
         title: &str,
         text: &str,
-        mode: &str
+        mode: &str,
     ) -> Result<i32, String> {
         let title = wide(title)?;
         let text = wide(text)?;
@@ -240,7 +239,11 @@ impl GuiRuntime {
             }
         };
 
-        let hwnd = if self.is_open() { self.hwnd.unwrap_or(null_mut()) } else { null_mut() };
+        let hwnd = if self.is_open() {
+            self.hwnd.unwrap_or(null_mut())
+        } else {
+            null_mut()
+        };
 
         let result = unsafe { MessageBoxW(hwnd, text.as_ptr(), title.as_ptr(), flags) };
 

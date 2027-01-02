@@ -13,9 +13,7 @@ impl FileTable {
         let entry = self.handles.get_mut(&number).ok_or("Bad file number")?;
 
         match &mut entry.handle {
-            FileHandle::Input(reader) => {
-                Ok(reader.get_ref().metadata().map_err(io_error)?.len())
-            }
+            FileHandle::Input(reader) => Ok(reader.get_ref().metadata().map_err(io_error)?.len()),
 
             FileHandle::Output { writer, .. } => {
                 writer.flush().map_err(io_error)?;
@@ -29,7 +27,7 @@ impl FileTable {
         let entry = self.handles.get_mut(&number).ok_or("Bad file number")?;
 
         let position = match &mut entry.handle {
-            FileHandle::Input(reader) => { reader.stream_position().map_err(io_error)? }
+            FileHandle::Input(reader) => reader.stream_position().map_err(io_error)?,
 
             FileHandle::Output { writer, .. } => {
                 writer.flush().map_err(io_error)?;

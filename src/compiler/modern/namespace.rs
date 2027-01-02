@@ -1,12 +1,21 @@
-use super::{Compiler, Token, qualified};
+use super::{qualified, Compiler, Token};
 
 impl Compiler {
     pub(super) fn modern_symbol(&self, name: &str) -> String {
-        qualified(self.modern.as_ref().unwrap().current_module.as_deref(), name)
+        qualified(
+            self.modern.as_ref().unwrap().current_module.as_deref(),
+            name,
+        )
     }
 
-    pub(in crate::compiler) fn modern_qualified_name(&mut self, name: String) -> Result<String, String> {
-        let is_module = self.modern.as_ref().is_some_and(|m| m.modules.contains(&name));
+    pub(in crate::compiler) fn modern_qualified_name(
+        &mut self,
+        name: String,
+    ) -> Result<String, String> {
+        let is_module = self
+            .modern
+            .as_ref()
+            .is_some_and(|m| m.modules.contains(&name));
 
         if is_module && self.peek() == &Token::Dot {
             self.advance();

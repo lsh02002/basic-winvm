@@ -1,4 +1,4 @@
-use super::{ ExceptionPhase, ExceptionRecord, Op, PendingExit, TryFrame, Value, Vm, VmStatus };
+use super::{ExceptionPhase, ExceptionRecord, Op, PendingExit, TryFrame, Value, Vm, VmStatus};
 
 impl Vm {
     pub(super) fn execute_exception(&mut self, opcode: Op) -> Result<VmStatus, String> {
@@ -31,14 +31,17 @@ impl Vm {
             Op::GetException => {
                 let frame = self.try_stack.last().ok_or("CATCH without TRY")?;
 
-                if frame.frame_depth != self.fn_stack.len() || frame.phase != ExceptionPhase::Catch {
+                if frame.frame_depth != self.fn_stack.len() || frame.phase != ExceptionPhase::Catch
+                {
                     return Err("GETEXCEPTION outside CATCH".into());
                 }
 
-                let message = frame.caught
+                let message = frame
+                    .caught
                     .as_ref()
                     .ok_or("Missing caught exception")?
-                    .message.clone();
+                    .message
+                    .clone();
 
                 self.stack.push(Value::Text(message));
             }
@@ -55,7 +58,7 @@ impl Vm {
 
     pub(super) fn dispatch_exception(
         &mut self,
-        exception: ExceptionRecord
+        exception: ExceptionRecord,
     ) -> Result<Option<ExceptionRecord>, String> {
         loop {
             let Some(frame) = self.try_stack.last_mut() else {
@@ -66,7 +69,9 @@ impl Vm {
                 return Err("Invalid exception frame depth".into());
             }
 
-            let region = self.chunk.try_regions
+            let region = self
+                .chunk
+                .try_regions
                 .get(frame.region)
                 .copied()
                 .ok_or("Invalid TRY region")?;
@@ -109,15 +114,19 @@ impl Vm {
     fn leave_try(&mut self) -> Result<(), String> {
         let frame = self.try_stack.last_mut().ok_or("LEAVETRY without TRY")?;
 
-        if
-            frame.frame_depth != self.fn_stack.len() ||
-            frame.stack_depth != self.stack.len() ||
-            frame.phase == ExceptionPhase::Finally
+        if frame.frame_depth != self.fn_stack.len()
+            || frame.stack_depth != self.stack.len()
+            || frame.phase == ExceptionPhase::Finally
         {
             return Err("Invalid TRY frame".into());
         }
 
-        let region = self.chunk.try_regions.get(frame.region).copied().ok_or("Invalid TRY region")?;
+        let region = self
+            .chunk
+            .try_regions
+            .get(frame.region)
+            .copied()
+            .ok_or("Invalid TRY region")?;
 
         if let Some(target) = region.finally_ip {
             frame.phase = ExceptionPhase::Finally;
@@ -137,22 +146,26 @@ impl Vm {
     fn end_finally(&mut self) -> Result<(), String> {
         let frame = self.try_stack.last().ok_or("ENDFINALLY without TRY")?;
 
-        if
-            frame.phase != ExceptionPhase::Finally ||
-            frame.frame_depth != self.fn_stack.len() ||
-            frame.stack_depth != self.stack.len()
+        if frame.phase != ExceptionPhase::Finally
+            || frame.frame_depth != self.fn_stack.len()
+            || frame.stack_depth != self.stack.len()
         {
             return Err("Invalid FINALLY frame".into());
         }
 
-        let region = self.chunk.try_regions.get(frame.region).copied().ok_or("Invalid TRY region")?;
+        let region = self
+            .chunk
+            .try_regions
+            .get(frame.region)
+            .copied()
+            .ok_or("Invalid TRY region")?;
 
         let frame = self.try_stack.pop().ok_or("Missing TRY frame")?;
 
         match frame.pending.ok_or("Missing FINALLY continuation")? {
-            PendingExit::Normal => { self.jump(region.end_ip as usize) }
+            PendingExit::Normal => self.jump(region.end_ip as usize),
 
-            PendingExit::Return(result) => { self.finish_or_defer_return(result) }
+            PendingExit::Return(result) => self.finish_or_defer_return(result),
 
             PendingExit::Exception(exception) => {
                 let message = exception.message.clone();
@@ -180,7 +193,9 @@ impl Vm {
                 return Err("RETURN is not allowed inside FINALLY".into());
             }
 
-            let region = self.chunk.try_regions
+            let region = self
+                .chunk
+                .try_regions
                 .get(frame.region)
                 .copied()
                 .ok_or("Invalid TRY region")?;

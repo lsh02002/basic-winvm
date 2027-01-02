@@ -14,7 +14,6 @@ pub const FUNCTIONS: &[(&str, usize, usize)] = &[
     ("CINT", 1, 1),
     ("CSNG", 1, 1),
     ("CDBL", 1, 1),
-
     ("RND", 0, 1),
     ("TIMER", 0, 0),
     ("POS", 1, 1),
@@ -22,11 +21,9 @@ pub const FUNCTIONS: &[(&str, usize, usize)] = &[
     ("ERR", 0, 0),
     ("ERL", 0, 0),
     ("FRE", 1, 1),
-
     ("EOF", 1, 1),
     ("LOF", 1, 1),
     ("LOC", 1, 1),
-
     ("PEEK", 1, 1),
 ];
 
@@ -43,7 +40,13 @@ pub fn math(name: &str, x: f64) -> Result<f64, String> {
         "ABS" => x.abs(),
 
         "SGN" => {
-            if x > 0.0 { 1.0 } else if x < 0.0 { -1.0 } else { 0.0 }
+            if x > 0.0 {
+                1.0
+            } else if x < 0.0 {
+                -1.0
+            } else {
+                0.0
+            }
         }
 
         "INT" => x.floor(),
@@ -145,13 +148,12 @@ pub fn error_code(message: &str) -> u32 {
         3
     } else if msg.contains("out of data") {
         4
-    } else if
-        msg.contains("illegal function") ||
-        msg.contains("illegal key") ||
-        msg.contains("illegal screen") ||
-        msg.contains("illegal color") ||
-        msg.contains("sprite array too small") ||
-        msg.contains("invalid sprite")
+    } else if msg.contains("illegal function")
+        || msg.contains("illegal key")
+        || msg.contains("illegal screen")
+        || msg.contains("illegal color")
+        || msg.contains("sprite array too small")
+        || msg.contains("invalid sprite")
     {
         5
     } else if msg.contains("overflow") {
@@ -166,10 +168,9 @@ pub fn error_code(message: &str) -> u32 {
         10
     } else if msg.contains("division by zero") {
         11
-    } else if
-        msg.contains("type mismatch") ||
-        msg.contains("expected number") ||
-        msg.contains("invalid string operation")
+    } else if msg.contains("type mismatch")
+        || msg.contains("expected number")
+        || msg.contains("invalid string operation")
     {
         13
     } else if msg.contains("string too long") {

@@ -1,12 +1,17 @@
 // Array storage and DATA cursor.
-use super::{ Vm, VmStatus, Op, BasicType, BasicArray };
+use super::{BasicArray, BasicType, Op, Vm, VmStatus};
 
 impl Vm {
     pub(super) fn execute_arrays_data(&mut self, opcode: Op) -> Result<VmStatus, String> {
         use Op::*;
         match opcode {
             ReadData => {
-                let value = self.chunk.data.get(self.data_ptr).ok_or("Out of DATA")?.clone();
+                let value = self
+                    .chunk
+                    .data
+                    .get(self.data_ptr)
+                    .ok_or("Out of DATA")?
+                    .clone();
 
                 self.data_ptr += 1;
 
@@ -61,7 +66,8 @@ impl Vm {
                 let slot = self.arg()?;
                 let indices = self.pop_array_indices()?;
 
-                let array = self.arrays
+                let array = self
+                    .arrays
                     .get(slot)
                     .and_then(Option::as_ref)
                     .ok_or("array not dimensioned")?;
@@ -79,7 +85,8 @@ impl Vm {
                 let name = self.chunk.arrays.get(slot).ok_or("invalid array slot")?;
                 let kind = BasicType::stored(name);
                 let value = kind.coerce(value)?;
-                let array = self.arrays
+                let array = self
+                    .arrays
                     .get_mut(slot)
                     .and_then(Option::as_mut)
                     .ok_or("array not dimensioned")?;

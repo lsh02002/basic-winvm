@@ -1,5 +1,5 @@
-use crate::value::Value;
 use super::arguments::{integer, length, number, text};
+use crate::value::Value;
 
 pub(super) fn call(name: &str, args: &[Value]) -> Result<Value, String> {
     use Value::{Number, Text};
@@ -7,7 +7,10 @@ pub(super) fn call(name: &str, args: &[Value]) -> Result<Value, String> {
     let result = match name {
         // 문자 코드
         "ASC" => {
-            let c = text(&args[0])?.chars().next().ok_or("Illegal function call")?;
+            let c = text(&args[0])?
+                .chars()
+                .next()
+                .ok_or("Illegal function call")?;
 
             if (c as u32) > 255 {
                 return Err("Illegal character code".into());
@@ -41,7 +44,7 @@ pub(super) fn call(name: &str, args: &[Value]) -> Result<Value, String> {
         }
 
         // 문자열 -> 숫자
-        "VAL" => { Number(parse_val(text(&args[0])?)?) }
+        "VAL" => Number(parse_val(text(&args[0])?)?),
 
         // 16진수 문자열
         "HEX$" => {
@@ -86,10 +89,7 @@ fn parse_val(s: &str) -> Result<f64, String> {
     };
 
     if let Some((base, body)) = radix {
-        let digits: String = body
-            .chars()
-            .take_while(|c| c.is_digit(base))
-            .collect();
+        let digits: String = body.chars().take_while(|c| c.is_digit(base)).collect();
 
         if digits.is_empty() {
             return Ok(0.0);

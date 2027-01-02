@@ -12,9 +12,9 @@ fn string(s: &str) -> Value {
 #[test]
 fn function_ids_are_stable() {
     let expected = [
-        "LEN", "LEFT$", "RIGHT$", "MID$", "INSTR", "ASC", "CHR$", "STR$",
-        "VAL", "HEX$", "OCT$", "SPACE$", "STRING$", "MKI$", "MKS$", "MKD$",
-        "CVI", "CVS", "CVD", "DATE$", "TIME$", "ENVIRON$",
+        "LEN", "LEFT$", "RIGHT$", "MID$", "INSTR", "ASC", "CHR$", "STR$", "VAL", "HEX$", "OCT$",
+        "SPACE$", "STRING$", "MKI$", "MKS$", "MKD$", "CVI", "CVS", "CVD", "DATE$", "TIME$",
+        "ENVIRON$",
     ];
 
     assert_eq!(FUNCTIONS.len(), expected.len());
@@ -30,11 +30,26 @@ fn function_ids_are_stable() {
 #[test]
 fn unicode_string_operations() {
     assert_eq!(invoke("LEN", &[string("가나다")]), Ok(Number(3.0)));
-    assert_eq!(invoke("LEFT$", &[string("가나다"), Number(2.0)]), Ok(string("가나")));
-    assert_eq!(invoke("RIGHT$", &[string("가나다"), Number(2.0)]), Ok(string("나다")));
-    assert_eq!(invoke("MID$", &[string("가나다"), Number(2.0), Number(1.0)]), Ok(string("나")));
-    assert_eq!(invoke("INSTR", &[string("가나다"), string("나")]), Ok(Number(2.0)));
-    assert_eq!(invoke("STRING$", &[Number(3.0), string("A")]), Ok(string("AAA")));
+    assert_eq!(
+        invoke("LEFT$", &[string("가나다"), Number(2.0)]),
+        Ok(string("가나"))
+    );
+    assert_eq!(
+        invoke("RIGHT$", &[string("가나다"), Number(2.0)]),
+        Ok(string("나다"))
+    );
+    assert_eq!(
+        invoke("MID$", &[string("가나다"), Number(2.0), Number(1.0)]),
+        Ok(string("나"))
+    );
+    assert_eq!(
+        invoke("INSTR", &[string("가나다"), string("나")]),
+        Ok(Number(2.0))
+    );
+    assert_eq!(
+        invoke("STRING$", &[Number(3.0), string("A")]),
+        Ok(string("AAA"))
+    );
 }
 
 #[test]
@@ -61,7 +76,10 @@ fn binary_round_trips() {
 #[test]
 fn print_using_and_argument_errors() {
     assert_eq!(
-        format_using("###.## ! &", &[Number(12.5), string("abc"), string("hello")]),
+        format_using(
+            "###.## ! &",
+            &[Number(12.5), string("abc"), string("hello")]
+        ),
         Ok(" 12.50 a hello".into())
     );
     assert_eq!(

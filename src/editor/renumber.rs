@@ -44,8 +44,11 @@ fn rewrite_targets(source: &str, mapping: &BTreeMap<u32, u32>) -> Result<String,
                     break;
                 }
 
-                if matches!(word.as_str(), "GOTO" | "THEN" | "GOSUB" | "RESUME" | "RESTORE") {
-                    use crate::scanner::{ scan, Token };
+                if matches!(
+                    word.as_str(),
+                    "GOTO" | "THEN" | "GOSUB" | "RESUME" | "RESTORE"
+                ) {
+                    use crate::scanner::{scan, Token};
 
                     let prefix = scan(&source[..begin])?;
 
@@ -89,7 +92,7 @@ fn rewrite_targets(source: &str, mapping: &BTreeMap<u32, u32>) -> Result<String,
                         if old != 0 || !(word == "RESUME" || special_on) {
                             let new = mapping
                                 .get(&old)
-                                .ok_or_else(|| { format!("undefined line {old}") })?;
+                                .ok_or_else(|| format!("undefined line {old}"))?;
 
                             replacements.push((start..i, new.to_string()));
                         }

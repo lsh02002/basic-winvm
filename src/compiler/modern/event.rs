@@ -1,7 +1,7 @@
-use super::{ check_name, key, BasicType, Compiler, Op, Token, HashSet };
+use super::{check_name, key, BasicType, Compiler, HashSet, Op, Token};
 
 use super::property::accessor_symbol;
-use crate::chunk::{ EventBinding, EventDefinition };
+use crate::chunk::{EventBinding, EventDefinition};
 
 impl Compiler {
     pub(in crate::compiler) fn modern_raise_event(&mut self) -> Result<(), String> {
@@ -11,7 +11,8 @@ impl Compiler {
             return Err("RAISEEVENT requires a class method".into());
         }
 
-        let class_id = m.class
+        let class_id = m
+            .class
             .as_ref()
             .and_then(|class| class.type_id)
             .ok_or("RAISEEVENT requires a class method")?;
@@ -42,7 +43,9 @@ impl Compiler {
         self.expect(Token::RParen)?;
 
         if argc != expected {
-            return Err(format!("Event {name} expects {expected} arguments, got {argc}"));
+            return Err(format!(
+                "Event {name} expects {expected} arguments, got {argc}"
+            ));
         }
 
         self.emit_arg(Op::RaiseEvent, event_id);
@@ -51,10 +54,12 @@ impl Compiler {
     }
 
     pub(super) fn modern_event_declaration(&mut self) -> Result<(), String> {
-        let class_id = self.modern
+        let class_id = self
+            .modern
             .as_ref()
             .unwrap()
-            .class.as_ref()
+            .class
+            .as_ref()
             .and_then(|c| c.type_id)
             .ok_or("EVENT must be declared inside CLASS")?;
 
@@ -66,18 +71,25 @@ impl Compiler {
             return Err("Event names cannot have type suffixes".into());
         }
 
-        let class = self.chunk.records.get(class_id as usize).ok_or("Invalid class")?;
+        let class = self
+            .chunk
+            .records
+            .get(class_id as usize)
+            .ok_or("Invalid class")?;
 
         let m = self.modern.as_ref().unwrap();
 
-        if
-            self.chunk.events
-                .iter()
-                .any(|event| { event.class_id == class_id && event.name == name }) ||
-            class.fields.iter().any(|field| field.name == name) ||
-            m.procedures.contains_key(&format!("{}.{name}", class.name)) ||
-            m.procedures.contains_key(&accessor_symbol(&class.name, &name, true)) ||
-            m.procedures.contains_key(&accessor_symbol(&class.name, &name, false))
+        if self
+            .chunk
+            .events
+            .iter()
+            .any(|event| event.class_id == class_id && event.name == name)
+            || class.fields.iter().any(|field| field.name == name)
+            || m.procedures.contains_key(&format!("{}.{name}", class.name))
+            || m.procedures
+                .contains_key(&accessor_symbol(&class.name, &name, true))
+            || m.procedures
+                .contains_key(&accessor_symbol(&class.name, &name, false))
         {
             return Err(format!("Duplicate class member {}.{name}", class.name));
         }
@@ -130,10 +142,12 @@ impl Compiler {
     }
 
     fn event_id(&self, class_id: u32, name: &str) -> Result<u32, String> {
-        let id = self.chunk.events
+        let id = self
+            .chunk
+            .events
             .iter()
-            .position(|event| { event.class_id == class_id && event.name == name })
-            .ok_or_else(|| { format!("Unknown event {name}; declare EVENT first") })?;
+            .position(|event| event.class_id == class_id && event.name == name)
+            .ok_or_else(|| format!("Unknown event {name}; declare EVENT first"))?;
 
         u32::try_from(id).map_err(|_| "Too many events".into())
     }
@@ -172,18 +186,19 @@ impl Compiler {
 
         let symbol = self.modern_symbol(&handler);
 
-        let signature = *self.modern
+        let signature = *self
+            .modern
             .as_ref()
             .unwrap()
-            .procedures.get(&symbol)
-            .ok_or_else(|| { format!("Unknown event handler {symbol}") })?;
+            .procedures
+            .get(&symbol)
+            .ok_or_else(|| format!("Unknown event handler {symbol}"))?;
 
         if signature.returns_value || self.chunk.method_slots.contains(&signature.slot) {
             return Err("Event handler must be a module-level SUB".into());
         }
 
-        let binding_id = u32
-            ::try_from(self.chunk.event_bindings.len())
+        let binding_id = u32::try_from(self.chunk.event_bindings.len())
             .map_err(|_| "Too many event bindings")?;
 
         self.chunk.event_bindings.push(EventBinding {
@@ -196,35 +211,42 @@ impl Compiler {
 
         self.emit_arg(Op::GetGlobal, slot);
 
-        self.emit_arg(if add { Op::AddHandler } else { Op::RemoveHandler }, binding_id);
+        self.emit_arg(
+            if add {
+                Op::AddHandler
+            } else {
+                Op::RemoveHandler
+            },
+            binding_id,
+        );
 
         Ok(())
     }
 
     pub(super) fn validate_event_bindings(&self) -> Result<(), String> {
         for binding in &self.chunk.event_bindings {
-            let event = self.chunk.events
+            let event = self
+                .chunk
+                .events
                 .get(binding.event_id as usize)
                 .ok_or("Invalid event binding")?;
 
-            let handler = self.chunk.functions
+            let handler = self
+                .chunk
+                .functions
                 .iter()
-                .find(|function| { function.slot == binding.handler_slot })
+                .find(|function| function.slot == binding.handler_slot)
                 .ok_or("Missing event handler")?;
 
-            if
-                handler.returns_value ||
-                !handler.modern ||
-                self.chunk.method_slots.contains(&binding.handler_slot) ||
-                handler.params != event.params
+            if handler.returns_value
+                || !handler.modern
+                || self.chunk.method_slots.contains(&binding.handler_slot)
+                || handler.params != event.params
             {
-                return Err(
-                    format!(
-                        "line {}: Event handler signature mismatch for {}",
-                        binding.line,
-                        event.name
-                    )
-                );
+                return Err(format!(
+                    "line {}: Event handler signature mismatch for {}",
+                    binding.line, event.name
+                ));
             }
         }
 

@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use super::{ BasicType, Op, Value, Vm, VmStatus };
+use super::{BasicType, Op, Value, Vm, VmStatus};
 
 const MAX_COLLECTIONS: usize = 4096;
 const MAX_ITEMS: usize = 32767;
@@ -23,12 +23,9 @@ impl Collection {
 // List 인덱스 검사
 fn index(value: &Value) -> Result<usize, String> {
     match value {
-        Value::Number(n) if
-            n.is_finite() &&
-            n.fract() == 0.0 &&
-            *n >= 0.0 &&
-            *n <= (MAX_ITEMS as f64)
-        => {
+        Value::Number(n)
+            if n.is_finite() && n.fract() == 0.0 && *n >= 0.0 && *n <= (MAX_ITEMS as f64) =>
+        {
             Ok(*n as usize)
         }
 
@@ -46,7 +43,11 @@ fn key(value: &Value) -> Result<&str, String> {
 
 // 최대 요소 개수 검사
 fn check_capacity(len: usize) -> Result<(), String> {
-    if len >= MAX_ITEMS { Err("Collection item limit exceeded".into()) } else { Ok(()) }
+    if len >= MAX_ITEMS {
+        Err("Collection item limit exceeded".into())
+    } else {
+        Ok(())
+    }
 }
 
 impl Vm {
@@ -72,9 +73,9 @@ impl Vm {
                 let id = self.collections.len();
 
                 self.collections.push(match kind {
-                    BasicType::List => { Collection::List(Vec::new()) }
+                    BasicType::List => Collection::List(Vec::new()),
 
-                    BasicType::Dictionary => { Collection::Dictionary(HashMap::new()) }
+                    BasicType::Dictionary => Collection::Dictionary(HashMap::new()),
 
                     _ => unreachable!(),
                 });
@@ -84,10 +85,7 @@ impl Vm {
                 None
             };
 
-            self.stack.push(Value::Collection {
-                kind,
-                id,
-            });
+            self.stack.push(Value::Collection { kind, id });
 
             return Ok(VmStatus::Running);
         }
@@ -106,7 +104,8 @@ impl Vm {
         };
 
         // 스택에서 매개변수 분리
-        let start = self.stack
+        let start = self
+            .stack
             .len()
             .checked_sub(argc + 1)
             .ok_or("stack underflow")?;
@@ -120,7 +119,10 @@ impl Vm {
 
         let id = id.ok_or("Collection variable not set")?;
 
-        let collection = self.collections.get_mut(id).ok_or("Invalid collection reference")?;
+        let collection = self
+            .collections
+            .get_mut(id)
+            .ok_or("Invalid collection reference")?;
 
         if collection.kind() != kind {
             return Err("Invalid collection type".into());
@@ -186,10 +188,10 @@ impl Vm {
             }
 
             // Contains
-            (Collection::List(xs), ListContains) => { Some(Value::Boolean(xs.contains(&args[0]))) }
+            (Collection::List(xs), ListContains) => Some(Value::Boolean(xs.contains(&args[0]))),
 
             // Count
-            (Collection::List(xs), CollectionCount) => { Some(Value::Number(xs.len() as f64)) }
+            (Collection::List(xs), CollectionCount) => Some(Value::Number(xs.len() as f64)),
 
             // Clear
             (Collection::List(xs), CollectionClear) => {
@@ -218,9 +220,11 @@ impl Vm {
             }
 
             // Get
-            (Collection::Dictionary(xs), CollectionGet) => {
-                Some(xs.get(key(&args[0])?).ok_or("Dictionary key not found")?.clone())
-            }
+            (Collection::Dictionary(xs), CollectionGet) => Some(
+                xs.get(key(&args[0])?)
+                    .ok_or("Dictionary key not found")?
+                    .clone(),
+            ),
 
             // Set
             (Collection::Dictionary(xs), CollectionSet) => {
@@ -250,9 +254,7 @@ impl Vm {
             }
 
             // Count
-            (Collection::Dictionary(xs), CollectionCount) => {
-                Some(Value::Number(xs.len() as f64))
-            }
+            (Collection::Dictionary(xs), CollectionCount) => Some(Value::Number(xs.len() as f64)),
 
             // Clear
             (Collection::Dictionary(xs), CollectionClear) => {

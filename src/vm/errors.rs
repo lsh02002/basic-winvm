@@ -1,5 +1,5 @@
 // Legacy error handlers and RESUME.
-use super::{ Vm, VmStatus, Op, ErrorFrame };
+use super::{ErrorFrame, Op, Vm, VmStatus};
 
 impl Vm {
     pub(super) fn execute_errors(&mut self, opcode: Op) -> Result<VmStatus, String> {
@@ -54,15 +54,17 @@ impl Vm {
         let line = self.chunk.lines.get(offset).copied().unwrap_or(0);
 
         // 중첩 IF 등의 경우 가장 안쪽 문장 선택
-        let statement = self.chunk.statements
+        let statement = self
+            .chunk
+            .statements
             .iter()
-            .filter(|s| { offset >= s.start && offset < s.end })
+            .filter(|s| offset >= s.start && offset < s.end)
             .max_by_key(|s| s.start);
 
         let (retry, next) = match statement {
-            Some(s) => { (s.start, s.end) }
+            Some(s) => (s.start, s.end),
 
-            None => { (offset, self.chunk.code.len() - 1) }
+            None => (offset, self.chunk.code.len() - 1),
         };
 
         let next = next.min(self.chunk.code.len() - 1);
@@ -78,7 +80,7 @@ impl Vm {
     pub(super) fn resume_error(
         &mut self,
         explicit: Option<usize>,
-        resume_next: bool
+        resume_next: bool,
     ) -> Result<(), String> {
         let frame = self.error_frame.take().ok_or("RESUME without error")?;
 

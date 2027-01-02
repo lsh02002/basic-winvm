@@ -1,4 +1,4 @@
-use super::{ Compiler, BasicType, Token, Op, Binding, key };
+use super::{key, BasicType, Binding, Compiler, Op, Token};
 
 impl Compiler {
     pub(super) fn parse_type(&mut self, name: &str) -> Result<BasicType, String> {
@@ -27,10 +27,12 @@ impl Compiler {
             _ => {
                 let t = self.modern_symbol(&t);
 
-                let id = self.chunk.records
+                let id = self
+                    .chunk
+                    .records
                     .iter()
                     .position(|record| record.name == t)
-                    .ok_or_else(|| { format!("Unknown type {t}; declare TYPE first") })?;
+                    .ok_or_else(|| format!("Unknown type {t}; declare TYPE first"))?;
 
                 let id = u32::try_from(id).map_err(|_| "Too many types")?;
 
@@ -105,31 +107,34 @@ impl Compiler {
 
                 let kind = self.parse_type(&name)?;
 
-                if
-                    matches!(
-                        kind,
-                        BasicType::Record(_) |
-                            BasicType::Object(_) |
-                            BasicType::Closure |
-                            BasicType::Task
-                    ) ||
-                    kind.is_collection()
+                if matches!(
+                    kind,
+                    BasicType::Record(_)
+                        | BasicType::Object(_)
+                        | BasicType::Closure
+                        | BasicType::Task
+                ) || kind.is_collection()
                 {
                     return Err(
-                        "Arrays of reference types and records are not supported yet".into()
+                        "Arrays of reference types and records are not supported yet".into(),
                     );
                 }
 
                 let slot = u32::try_from(self.chunk.arrays.len()).map_err(|_| "Too many arrays")?;
 
-                self.chunk.arrays.push(format!("{}{}", key(&name), kind.suffix()));
+                self.chunk
+                    .arrays
+                    .push(format!("{}{}", key(&name), kind.suffix()));
 
-                self.insert_binding(&name, Binding {
-                    slot,
-                    kind,
-                    array: true,
-                    read_only: false,
-                });
+                self.insert_binding(
+                    &name,
+                    Binding {
+                        slot,
+                        kind,
+                        array: true,
+                        read_only: false,
+                    },
+                );
 
                 self.emit_arg(Op::DimArray, slot);
             } else {
@@ -147,12 +152,15 @@ impl Compiler {
 
                 let slot = self.allocate_scalar(&name, kind)?;
 
-                self.insert_binding(&name, Binding {
-                    slot,
-                    kind,
-                    array: false,
-                    read_only,
-                });
+                self.insert_binding(
+                    &name,
+                    Binding {
+                        slot,
+                        kind,
+                        array: false,
+                        read_only,
+                    },
+                );
 
                 // 선언 시 최초 값 저장
                 self.emit_arg(Op::SetGlobal, slot);

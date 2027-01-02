@@ -1,16 +1,16 @@
-pub mod chunk;
-pub mod value;
-pub mod scanner;
-pub mod compiler;
-pub mod editor;
-pub mod string_functions;
 pub mod builtins;
-pub mod graphics;
-pub mod fileio;
-pub mod music;
-pub mod vm;
-pub mod gui;
+pub mod chunk;
+pub mod compiler;
 pub mod database;
+pub mod editor;
+pub mod fileio;
+pub mod graphics;
+pub mod gui;
+pub mod music;
+pub mod scanner;
+pub mod string_functions;
+pub mod value;
+pub mod vm;
 
 pub fn interpret(source: &str, out: &mut impl std::io::Write) -> Result<(), String> {
     let chunk = compiler::compile(source)?;

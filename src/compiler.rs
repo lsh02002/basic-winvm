@@ -1,31 +1,35 @@
 mod modern;
 
-use std::collections::{ BTreeMap, HashMap };
-use crate::{ chunk::{ Chunk, Op }, scanner::{ scan_legacy, Token } };
-use crate::value::{ Value, BasicType };
-use crate::string_functions::{ FUNCTIONS };
 use crate::chunk::StatementSpan;
 use crate::chunk::UserFunction;
+use crate::string_functions::FUNCTIONS;
+use crate::value::{BasicType, Value};
+use crate::{
+    chunk::{Chunk, Op},
+    scanner::{scan_legacy, Token},
+};
+use std::collections::{BTreeMap, HashMap};
 
-use modern::Modern;
 pub use modern::compile;
+use modern::Modern;
 
 mod modules;
 pub use modules::compile_file;
 
-mod core;
-mod variables;
-mod control_flow;
 mod console;
+mod control_flow;
+mod core;
 mod data;
-mod functions;
-mod system;
-mod graphics;
-mod file;
-mod statement;
-mod expression;
-mod legacy;
 mod database;
+mod expression;
+mod file;
+mod functions;
+mod graphics;
+mod legacy;
+mod multi_window;
+mod statement;
+mod system;
+mod variables;
 
 pub use legacy::compile_legacy;
 

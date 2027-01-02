@@ -1,5 +1,5 @@
 // Precedence-climbing expression compiler.
-use super::{ Compiler, Op, Token };
+use super::{Compiler, Op, Token};
 
 impl Compiler {
     // Pratt / precedence climbing: prefix first, then infix while binding
@@ -31,14 +31,17 @@ impl Compiler {
 
                 self.emit(Op::GuiIsOpen);
             }
-            Ident(name) if
-                self.modern.is_some() &&
-                matches!(name.as_str(), "GUIGETTEXT" | "GUIISCHECKED" | "GUISELECTEDINDEX")
-            => {
+            Ident(name)
+                if self.modern.is_some()
+                    && matches!(
+                        name.as_str(),
+                        "GUIGETTEXT" | "GUIISCHECKED" | "GUISELECTEDINDEX"
+                    ) =>
+            {
                 let opcode = match name.as_str() {
-                    "GUIGETTEXT" => { Op::GuiGetText }
-                    "GUIISCHECKED" => { Op::GuiIsChecked }
-                    "GUISELECTEDINDEX" => { Op::GuiSelectedIndex }
+                    "GUIGETTEXT" => Op::GuiGetText,
+                    "GUIISCHECKED" => Op::GuiIsChecked,
+                    "GUISELECTEDINDEX" => Op::GuiSelectedIndex,
                     _ => unreachable!(),
                 };
                 self.expect(LParen)?;
@@ -46,10 +49,10 @@ impl Compiler {
                 self.expect(RParen)?;
                 self.emit(opcode);
             }
-            Ident(name) if
-                self.modern.is_some() &&
-                matches!(name.as_str(), "GUIGETPROGRESS" | "GUIMESSAGEBOX")
-            => {
+            Ident(name)
+                if self.modern.is_some()
+                    && matches!(name.as_str(), "GUIGETPROGRESS" | "GUIMESSAGEBOX") =>
+            {
                 let (opcode, argc) = match name.as_str() {
                     "GUIGETPROGRESS" => (Op::GuiGetProgress, 1),
                     "GUIMESSAGEBOX" => (Op::GuiMessageBox, 3),
@@ -65,19 +68,19 @@ impl Compiler {
                 self.expect(RParen)?;
                 self.emit(opcode);
             }
-            Ident(name) if
-                self.modern.is_some() &&
-                matches!(
-                    name.as_str(),
-                    "GUIOPENFILEDIALOG" |
-                        "GUISAVEFILEDIALOG" |
-                        "GUIGRIDGETCELL" |
-                        "GUIGRIDSELECTEDROW" |
-                        "GUIGRIDROWCOUNT" |
-                        "GUITREESELECTEDNODE" |
-                        "GUITABSELECTEDINDEX"
-                )
-            => {
+            Ident(name)
+                if self.modern.is_some()
+                    && matches!(
+                        name.as_str(),
+                        "GUIOPENFILEDIALOG"
+                            | "GUISAVEFILEDIALOG"
+                            | "GUIGRIDGETCELL"
+                            | "GUIGRIDSELECTEDROW"
+                            | "GUIGRIDROWCOUNT"
+                            | "GUITREESELECTEDNODE"
+                            | "GUITABSELECTEDINDEX"
+                    ) =>
+            {
                 let (opcode, argc) = match name.as_str() {
                     "GUIOPENFILEDIALOG" => (Op::GuiOpenFileDialog, 2),
                     "GUISAVEFILEDIALOG" => (Op::GuiSaveFileDialog, 2),
@@ -98,21 +101,26 @@ impl Compiler {
                 self.expect(RParen)?;
                 self.emit(opcode);
             }
-            Ident(name) if
-                self.modern.is_some() &&
-                super::database::expression_spec(&name).is_some()
-            => {
+            Ident(name)
+                if self.modern.is_some() && super::database::expression_spec(&name).is_some() =>
+            {
                 let call = super::database::expression_spec(&name).unwrap();
                 self.compile_db_call(call)?;
+            }
+            Ident(name)
+                if self.modern.is_some()
+                    && super::multi_window::expression_spec(&name).is_some() =>
+            {
+                let spec = super::multi_window::expression_spec(&name).unwrap();
+                self.compile_window_call(spec)?;
             }
             Ident(name) => {
                 let name = self.modern_qualified_name(name)?;
                 if self.modern.is_some() && self.peek() == &Token::Dot {
                     self.modern_read_member(&name)?;
-                } else if
-                    self.modern.is_some() &&
-                    self.peek() == &Token::LParen &&
-                    self
+                } else if self.modern.is_some()
+                    && self.peek() == &Token::LParen
+                    && self
                         .modern_binding(&name)
                         .is_some_and(|b| b.kind == crate::value::BasicType::Closure)
                 {

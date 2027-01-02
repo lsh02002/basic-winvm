@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
-mod buffer;
 mod arguments;
+mod buffer;
 mod renumber;
-mod session;
 mod repl;
+mod session;
 
 #[cfg(test)]
 mod tests;

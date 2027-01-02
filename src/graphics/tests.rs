@@ -1,6 +1,6 @@
 use super::{
-    sprite_bpp, sprite_layout, Graphics, PutMode, ViewRect, HEIGHT, PAGE_COUNT,
-    PALETTE, TEXT_COLS, TEXT_ROWS, WIDTH,
+    sprite_bpp, sprite_layout, Graphics, PutMode, ViewRect, HEIGHT, PAGE_COUNT, PALETTE, TEXT_COLS,
+    TEXT_ROWS, WIDTH,
 };
 
 #[test]
@@ -44,11 +44,26 @@ fn sprite_layout_uses_byte_aligned_rows_and_words() {
 fn sprite_layout_rejects_invalid_headers() {
     assert_eq!(sprite_layout(&[], 4), Err("invalid sprite header".into()));
     assert_eq!(sprite_layout(&[4, 1], 3), Err("invalid sprite bpp".into()));
-    assert_eq!(sprite_layout(&[0, 1], 4), Err("invalid sprite width".into()));
-    assert_eq!(sprite_layout(&[3, 1], 4), Err("invalid sprite width".into()));
-    assert_eq!(sprite_layout(&[4, 0], 4), Err("invalid sprite dimensions".into()));
-    assert_eq!(sprite_layout(&[1284, 1], 4), Err("invalid sprite dimensions".into()));
-    assert_eq!(sprite_layout(&[4, 201], 4), Err("invalid sprite dimensions".into()));
+    assert_eq!(
+        sprite_layout(&[0, 1], 4),
+        Err("invalid sprite width".into())
+    );
+    assert_eq!(
+        sprite_layout(&[3, 1], 4),
+        Err("invalid sprite width".into())
+    );
+    assert_eq!(
+        sprite_layout(&[4, 0], 4),
+        Err("invalid sprite dimensions".into())
+    );
+    assert_eq!(
+        sprite_layout(&[1284, 1], 4),
+        Err("invalid sprite dimensions".into())
+    );
+    assert_eq!(
+        sprite_layout(&[4, 201], 4),
+        Err("invalid sprite dimensions".into())
+    );
 }
 
 #[test]

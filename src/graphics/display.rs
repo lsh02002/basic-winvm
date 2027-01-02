@@ -7,21 +7,24 @@ use super::{Graphics, ViewRect, HEIGHT, PAGE_COUNT, PALETTE, WIDTH};
 
 impl Graphics {
     pub fn new() -> Result<Self, String> {
-        let mut window = Window::new("BASIC VM - SCREEN 7", WIDTH, HEIGHT, WindowOptions {
-            scale: Scale::X2,
-            resize: false,
-            ..WindowOptions::default()
-        }).map_err(|e| e.to_string())?;
+        let mut window = Window::new(
+            "BASIC VM - SCREEN 7",
+            WIDTH,
+            HEIGHT,
+            WindowOptions {
+                scale: Scale::X2,
+                resize: false,
+                ..WindowOptions::default()
+            },
+        )
+        .map_err(|e| e.to_string())?;
 
         window.set_target_fps(0);
 
         Ok(Self {
             window,
 
-            pages: vec![
-                vec![0; WIDTH * HEIGHT];
-                PAGE_COUNT
-            ],
+            pages: vec![vec![0; WIDTH * HEIGHT]; PAGE_COUNT],
 
             framebuffer: vec![0; WIDTH * HEIGHT],
 

@@ -22,7 +22,11 @@ impl Graphics {
     }
 
     pub fn max_color(&self) -> usize {
-        if self.mode == 1 { 3 } else { 15 }
+        if self.mode == 1 {
+            3
+        } else {
+            15
+        }
     }
 
     pub fn set_cga_color(&mut self, background: Option<u8>, palette: Option<u8>) {

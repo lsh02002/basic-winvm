@@ -1,39 +1,40 @@
-use std::io::{ self, BufRead, Write };
-use crate::chunk::{ Chunk, Op };
-use std::time::Duration;
+use crate::chunk::{Chunk, Op};
+use crate::fileio::{file_number, FileTable};
+use crate::graphics::{sprite_layout, Graphics, PutMode, PAGE_COUNT, TEXT_COLS, TEXT_ROWS};
+use crate::music::PlayState;
+use crate::value::{BasicType, Value};
 use crossterm::{
-    event::{ self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers },
-    terminal::{ enable_raw_mode, disable_raw_mode },
+    event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers},
+    terminal::{disable_raw_mode, enable_raw_mode},
 };
 use std::collections::VecDeque;
 use std::io::IsTerminal;
-use crate::value::{ Value, BasicType };
-use crate::graphics::{ Graphics, PAGE_COUNT, PutMode, sprite_layout, TEXT_COLS, TEXT_ROWS };
-use crate::fileio::{ FileTable, file_number };
-use crate::music::PlayState;
+use std::io::{self, BufRead, Write};
+use std::time::Duration;
 
-mod execution;
-mod stack;
 mod arithmetic;
+mod arrays_data;
+mod basic_event;
+mod call_frame;
+mod closure;
+mod collection;
 mod console;
 mod control_flow;
-mod arrays_data;
-mod keyboard;
-mod errors;
-mod functions;
-mod call_frame;
-mod graphics;
-mod file;
-mod memory;
-mod system;
-mod record;
-mod basic_event;
-mod exception;
-mod collection;
-mod closure;
-mod task;
-mod gui;
 mod database;
+mod errors;
+mod exception;
+mod execution;
+mod file;
+mod functions;
+mod graphics;
+mod gui;
+mod keyboard;
+mod memory;
+mod multi_window;
+mod record;
+mod stack;
+mod system;
+mod task;
 
 #[cfg(windows)]
 mod gui_event;
@@ -132,6 +133,9 @@ struct EventDispatch {
     handlers: VecDeque<usize>,
     args: Vec<Value>,
     call_site: usize,
+
+    #[cfg(windows)]
+    gui_source: Option<(u16, u16)>,
 }
 
 pub struct Vm {
@@ -173,8 +177,16 @@ pub struct Vm {
     active_task: usize,
     task_resume_error: Option<(usize, String)>,
     gui: crate::gui::GuiRuntime,
+
     #[cfg(windows)]
-    gui_handlers: std::collections::HashMap<(u16, crate::gui::GuiEventKind), Vec<usize>>,
+    gui_handlers: std::collections::HashMap<(u16, u16, crate::gui::GuiEventKind), Vec<usize>>,
+    #[cfg(windows)]
+    gui_active_id: u16,
+    #[cfg(windows)]
+    gui_event_cursor: u16,
+    #[cfg(windows)]
+    gui_windows: std::collections::BTreeMap<u16, crate::gui::GuiRuntime>,
+
     db: crate::database::DbRuntime,
 }
 
@@ -201,7 +213,9 @@ impl BasicArray {
         let mut offset = 0;
 
         for (&index, &size) in indices.iter().zip(self.dimensions.iter()) {
-            let index = index.checked_sub(self.lower_bound).ok_or("subscript out of range")?;
+            let index = index
+                .checked_sub(self.lower_bound)
+                .ok_or("subscript out of range")?;
 
             if index >= size {
                 return Err("subscript out of range".into());
@@ -220,13 +234,14 @@ impl Vm {
             chunk: chunk.clone(),
             ip: 0,
             stack: Vec::new(),
-            globals: chunk.globals
+            globals: chunk
+                .globals
                 .iter()
                 .enumerate()
                 .map(|(index, name)| {
                     let kind = chunk
                         .global_type(index)
-                        .unwrap_or_else(|| { BasicType::stored(name) });
+                        .unwrap_or_else(|| BasicType::stored(name));
 
                     kind.default_value()
                 })
@@ -273,15 +288,27 @@ impl Vm {
             active_task: 0,
             task_resume_error: None,
             gui: crate::gui::GuiRuntime::default(),
+
             #[cfg(windows)]
             gui_handlers: std::collections::HashMap::new(),
+            #[cfg(windows)]
+            gui_active_id: 0,
+            #[cfg(windows)]
+            gui_event_cursor: 0,
+            #[cfg(windows)]
+            gui_windows: std::collections::BTreeMap::new(),
+
             db: crate::database::DbRuntime::default(),
         }
     }
 }
 
 fn bool_num(value: bool) -> f64 {
-    if value { -1.0 } else { 0.0 }
+    if value {
+        -1.0
+    } else {
+        0.0
+    }
 }
 
 #[cfg(test)]

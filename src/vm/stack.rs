@@ -1,5 +1,5 @@
 // Stack operations, constants and global storage.
-use super::{ Vm, VmStatus, Op, Value };
+use super::{Op, Value, Vm, VmStatus};
 
 impl Vm {
     pub(super) fn execute_stack(&mut self, opcode: Op) -> Result<VmStatus, String> {
@@ -8,7 +8,11 @@ impl Vm {
             Constant => {
                 let index = self.arg()?;
 
-                let value = *self.chunk.constants.get(index).ok_or("invalid constant index")?;
+                let value = *self
+                    .chunk
+                    .constants
+                    .get(index)
+                    .ok_or("invalid constant index")?;
 
                 self.stack.push(Value::Number(value));
             }
@@ -16,7 +20,12 @@ impl Vm {
             StringConstant => {
                 let index = self.arg()?;
 
-                let value = self.chunk.strings.get(index).ok_or("invalid string index")?.clone();
+                let value = self
+                    .chunk
+                    .strings
+                    .get(index)
+                    .ok_or("invalid string index")?
+                    .clone();
 
                 self.stack.push(Value::Text(value));
             }
@@ -24,7 +33,11 @@ impl Vm {
             GetGlobal => {
                 let index = self.arg()?;
 
-                let value = self.globals.get(index).ok_or("invalid global index")?.clone();
+                let value = self
+                    .globals
+                    .get(index)
+                    .ok_or("invalid global index")?
+                    .clone();
 
                 self.stack.push(value);
             }
@@ -33,7 +46,10 @@ impl Vm {
                 let index = self.arg()?;
                 let value = self.pop()?;
 
-                let kind = self.chunk.global_type(index).ok_or("Invalid global index")?;
+                let kind = self
+                    .chunk
+                    .global_type(index)
+                    .ok_or("Invalid global index")?;
                 let value = kind.coerce(value)?;
 
                 *self.globals.get_mut(index).ok_or("Invalid global index")? = value;

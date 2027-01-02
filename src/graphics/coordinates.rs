@@ -45,7 +45,7 @@ impl Graphics {
         y2: i32,
         screen: bool,
         fill: Option<u8>,
-        border: Option<u8>
+        border: Option<u8>,
     ) -> Result<(), String> {
         let left = x1.min(x2);
         let right = x1.max(x2);
@@ -53,13 +53,12 @@ impl Graphics {
         let top = y1.min(y2);
         let bottom = y1.max(y2);
 
-        if
-            left < 0 ||
-            top < 0 ||
-            right >= (WIDTH as i32) ||
-            bottom >= (HEIGHT as i32) ||
-            left == right ||
-            top == bottom
+        if left < 0
+            || top < 0
+            || right >= (WIDTH as i32)
+            || bottom >= (HEIGHT as i32)
+            || left == right
+            || top == bottom
         {
             return Err("Illegal function call".into());
         }
@@ -109,7 +108,7 @@ impl Graphics {
         y1: f64,
         x2: f64,
         y2: f64,
-        screen: bool
+        screen: bool,
     ) -> Result<(), String> {
         if ![x1, y1, x2, y2].iter().all(|n| n.is_finite()) {
             return Err("Illegal function call".into());
@@ -118,13 +117,12 @@ impl Graphics {
         let dx = x2 - x1;
         let dy = y2 - y1;
 
-        if
-            !dx.is_finite() ||
-            !dy.is_finite() ||
-            dx <= 0.0 ||
-            dy <= 0.0 ||
-            !(1.0 / dx).is_finite() ||
-            !(1.0 / dy).is_finite()
+        if !dx.is_finite()
+            || !dy.is_finite()
+            || dx <= 0.0
+            || dy <= 0.0
+            || !(1.0 / dx).is_finite()
+            || !(1.0 / dy).is_finite()
         {
             return Err("invalid WINDOW coordinates".into());
         }
@@ -172,7 +170,7 @@ impl Graphics {
         x: f64,
         y: f64,
         relative: bool,
-        anchor: (i32, i32)
+        anchor: (i32, i32),
     ) -> Result<(i32, i32), String> {
         let (sx, sy, ox, oy) = self.mapping();
         let (px, py) = if relative {
@@ -184,11 +182,10 @@ impl Graphics {
         let px = px.round();
         let py = py.round();
 
-        if
-            !px.is_finite() ||
-            !py.is_finite() ||
-            !(-32768.0..=32767.0).contains(&px) ||
-            !(-32768.0..=32767.0).contains(&py)
+        if !px.is_finite()
+            || !py.is_finite()
+            || !(-32768.0..=32767.0).contains(&px)
+            || !(-32768.0..=32767.0).contains(&py)
         {
             return Err("Overflow".into());
         }

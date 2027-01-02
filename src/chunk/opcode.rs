@@ -242,4 +242,23 @@ define_opcodes! {
 
     // DataGrid Binding
     DbGridQuery   = 198 => true,
+
+    // Multi Window
+    GuiWindowOpen     = 199 => false,
+    GuiWindowSelect   = 200 => false,
+    GuiWindowClose    = 201 => false,
+    GuiWindowIsOpen   = 202 => false,
+    GuiCurrentWindow  = 203 => false,
+    GuiWindowCount    = 204 => false,
+    GuiWindowCloseAll = 205 => false,
+
+    // Window Event Context
+    GuiEventWindow    = 206 => false,
+    GuiEventControl   = 207 => false,
+
+    // Window Properties
+    GuiWindowSetTitle = 208 => false,
+    GuiWindowMove     = 209 => false,
+    GuiWindowVisible  = 210 => false,
+    GuiWindowFocus    = 211 => false,
 }

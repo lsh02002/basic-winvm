@@ -1,30 +1,14 @@
 // Raw terminal input and key traps.
 use super::{
-    Vm,
-    VmStatus,
-    Op,
-    Value,
-    Write,
-    io,
-    Duration,
-    event,
-    Event,
-    KeyCode,
-    KeyEventKind,
-    KeyModifiers,
-    enable_raw_mode,
-    disable_raw_mode,
-    KeyEvent,
-    KeyMode,
-    ReturnFrame,
-    IsTerminal,
+    disable_raw_mode, enable_raw_mode, event, io, Duration, Event, IsTerminal, KeyCode, KeyEvent,
+    KeyEventKind, KeyMode, KeyModifiers, Op, ReturnFrame, Value, Vm, VmStatus, Write,
 };
 
 impl Vm {
     pub(super) fn execute_keyboard(
         &mut self,
         opcode: Op,
-        out: &mut impl Write
+        out: &mut impl Write,
     ) -> Result<VmStatus, String> {
         use Op::*;
         match opcode {
@@ -98,10 +82,7 @@ impl Vm {
                     return Err("KEY 1-10 macro definitions not implemented".into());
                 }
 
-                let bytes: Vec<u32> = text
-                    .chars()
-                    .map(|ch| ch as u32)
-                    .collect();
+                let bytes: Vec<u32> = text.chars().map(|ch| ch as u32).collect();
 
                 if bytes.len() != 2 || bytes[0] != 0 || bytes[1] > 255 {
                     return Err("Illegal function call: invalid KEY definition".into());
@@ -158,7 +139,9 @@ impl Vm {
                 KeyCode::Left => "\0K".into(),
                 KeyCode::Right => "\0M".into(),
 
-                KeyCode::F(n) if (1..=10).contains(&n) => { format!("\0{}", char::from(58 + n)) }
+                KeyCode::F(n) if (1..=10).contains(&n) => {
+                    format!("\0{}", char::from(58 + n))
+                }
 
                 _ => {
                     continue;
@@ -246,9 +229,8 @@ impl Vm {
                 let graphics = self.graphics.as_mut().ok_or("graphics unavailable")?;
                 graphics.tick()?;
                 if let Some(key) = graphics.pop_key() {
-                    if
-                        key.modifiers.contains(KeyModifiers::CONTROL) &&
-                        matches!(key.code, KeyCode::Char('c' | 'C'))
+                    if key.modifiers.contains(KeyModifiers::CONTROL)
+                        && matches!(key.code, KeyCode::Char('c' | 'C'))
                     {
                         return Err("Interrupted".into());
                     }
@@ -273,9 +255,8 @@ impl Vm {
                     continue;
                 }
 
-                if
-                    key.modifiers.contains(KeyModifiers::CONTROL) &&
-                    matches!(key.code, KeyCode::Char('c' | 'C'))
+                if key.modifiers.contains(KeyModifiers::CONTROL)
+                    && matches!(key.code, KeyCode::Char('c' | 'C'))
                 {
                     return Err("Interrupted".into());
                 }
@@ -311,9 +292,10 @@ impl Vm {
             return Ok(());
         }
 
-        let enabled = self.key_traps
+        let enabled = self
+            .key_traps
             .iter()
-            .any(|trap| { trap.target.is_some() && trap.mode != KeyMode::Off });
+            .any(|trap| trap.target.is_some() && trap.mode != KeyMode::Off);
 
         if !enabled || (self.graphics.is_none() && !io::stdin().is_terminal()) {
             return Ok(());

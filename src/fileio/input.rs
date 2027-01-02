@@ -115,7 +115,7 @@ impl FileTable {
 
             consume_separator(reader)?;
 
-            String::from_utf8(bytes).map_err(|_| { "Invalid file text encoding".into() })
+            String::from_utf8(bytes).map_err(|_| "Invalid file text encoding".into())
         } else {
             // 일반 숫자 또는 문자열 읽기
             while let Some(byte) = peek_byte(reader)? {

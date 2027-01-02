@@ -1,25 +1,19 @@
-use crate::value::{ BasicType, Value };
+use crate::value::{BasicType, Value};
 
-mod opcode;
-mod metadata;
 mod bytecode;
 mod constants;
 mod disassemble;
+mod metadata;
+mod opcode;
 mod types;
 
 #[cfg(test)]
 mod tests;
 
-pub use self::opcode::Op;
 pub use self::metadata::{
-    RecordField,
-    RecordType,
-    StatementSpan,
-    UserFunction,
-    EventDefinition,
-    EventBinding,
-    TryRegion,
+    EventBinding, EventDefinition, RecordField, RecordType, StatementSpan, TryRegion, UserFunction,
 };
+pub use self::opcode::Op;
 
 #[derive(Debug, Default, Clone)]
 pub struct Chunk {

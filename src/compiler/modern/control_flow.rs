@@ -1,4 +1,4 @@
-use super::{ Compiler, ScopeBlock, Token, Op, StatementSpan, HashMap };
+use super::{Compiler, HashMap, Op, ScopeBlock, StatementSpan, Token};
 
 impl Compiler {
     pub(super) fn push_block(&mut self, block: ScopeBlock) {
@@ -64,7 +64,11 @@ impl Compiler {
                 self.advance();
                 self.expect(Eof)?;
 
-                let ScopeBlock::If { false_patch, end_patch: None } = self.pop_block()? else {
+                let ScopeBlock::If {
+                    false_patch,
+                    end_patch: None,
+                } = self.pop_block()?
+                else {
                     return Err("ELSE without matching IF".into());
                 };
 
@@ -151,7 +155,11 @@ impl Compiler {
                     If => {
                         self.expect(Eof)?;
 
-                        let ScopeBlock::If { false_patch, end_patch } = self.pop_block()? else {
+                        let ScopeBlock::If {
+                            false_patch,
+                            end_patch,
+                        } = self.pop_block()?
+                        else {
                             return Err("END IF without IF".into());
                         };
 
@@ -222,10 +230,7 @@ impl Compiler {
         let end = self.chunk.code.len();
 
         if start < end {
-            self.chunk.statements.push(StatementSpan {
-                start,
-                end,
-            });
+            self.chunk.statements.push(StatementSpan { start, end });
         }
 
         Ok(())

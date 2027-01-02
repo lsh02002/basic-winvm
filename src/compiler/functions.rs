@@ -1,5 +1,5 @@
 // Built-in and legacy user-defined function compilation.
-use super::{Compiler, Op, Token, UserFunction, FUNCTIONS, HashMap};
+use super::{Compiler, HashMap, Op, Token, UserFunction, FUNCTIONS};
 
 impl Compiler {
     pub(super) fn string_function(&mut self, id: usize) -> Result<(), String> {
@@ -145,8 +145,7 @@ impl Compiler {
 
         self.expect(Token::Eq)?;
 
-        let definition = u32
-            ::try_from(self.chunk.functions.len())
+        let definition = u32::try_from(self.chunk.functions.len())
             .map_err(|_| "too many function definitions")?;
 
         // DEF FN 실행 시 함수 활성화

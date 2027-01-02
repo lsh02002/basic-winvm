@@ -1,4 +1,4 @@
-use super::{ Vm, VmStatus, Value, Op };
+use super::{Op, Value, Vm, VmStatus};
 
 use crate::database::DbCell;
 
@@ -24,7 +24,11 @@ impl Vm {
             return Err("Invalid database argument count".into());
         }
 
-        let base = self.stack.len().checked_sub(argc).ok_or("Database stack underflow")?;
+        let base = self
+            .stack
+            .len()
+            .checked_sub(argc)
+            .ok_or("Database stack underflow")?;
 
         Ok(self.stack.split_off(base))
     }
@@ -78,9 +82,11 @@ impl Vm {
             DbColumnName => {
                 let column = database_index(self.pop_number()?)?;
 
-                let name = self.db
+                let name = self
+                    .db
                     .result()?
-                    .columns.get(column)
+                    .columns
+                    .get(column)
                     .cloned()
                     .ok_or("Invalid database column")?;
 
@@ -165,9 +171,10 @@ impl Vm {
 
         let result = self.db.result()?;
 
-        let rows = result.rows
+        let rows = result
+            .rows
             .iter()
-            .map(|row| { row.iter().map(DbCell::display).collect::<Vec<String>>() })
+            .map(|row| row.iter().map(DbCell::display).collect::<Vec<String>>())
             .collect::<Vec<Vec<String>>>();
 
         self.gui.grid_load_data(grid_id, &result.columns, &rows)?;

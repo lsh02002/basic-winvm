@@ -1,6 +1,9 @@
 use super::native::GuiRuntime;
 
-use std::{ mem::{ size_of, zeroed }, ptr::null_mut };
+use std::{
+    mem::{size_of, zeroed},
+    ptr::null_mut,
+};
 
 use windows_sys::Win32::UI::Controls::Dialogs::*;
 
@@ -9,7 +12,7 @@ impl GuiRuntime {
         &mut self,
         title: &str,
         pattern: &str,
-        save: bool
+        save: bool,
     ) -> Result<String, String> {
         if title.contains('\0') || pattern.contains('\0') || pattern.trim().is_empty() {
             return Err("Invalid file dialog parameters".into());
@@ -19,12 +22,13 @@ impl GuiRuntime {
         let filter = format!("Files ({pattern})\0{pattern}\0All files\0*.*\0\0");
         let filter: Vec<u16> = filter.encode_utf16().collect();
 
-        let mut buffer = vec![
-            0u16;
-            32768
-        ];
+        let mut buffer = vec![0u16; 32768];
 
-        let owner = if self.is_open() { self.hwnd.unwrap_or(null_mut()) } else { null_mut() };
+        let owner = if self.is_open() {
+            self.hwnd.unwrap_or(null_mut())
+        } else {
+            null_mut()
+        };
         let mut dialog: OPENFILENAMEW = unsafe { zeroed() };
 
         dialog.lStructSize = size_of::<OPENFILENAMEW>() as u32;
@@ -43,7 +47,11 @@ impl GuiRuntime {
         }
 
         let result = unsafe {
-            if save { GetSaveFileNameW(&mut dialog) } else { GetOpenFileNameW(&mut dialog) }
+            if save {
+                GetSaveFileNameW(&mut dialog)
+            } else {
+                GetOpenFileNameW(&mut dialog)
+            }
         };
 
         if result == 0 {
@@ -62,8 +70,6 @@ impl GuiRuntime {
             .position(|&ch| ch == 0)
             .ok_or("Invalid file dialog result")?;
 
-        String::from_utf16(&buffer[..length]).map_err(|_| {
-            "File path is not valid UTF-16".into()
-        })
+        String::from_utf16(&buffer[..length]).map_err(|_| "File path is not valid UTF-16".into())
     }
 }

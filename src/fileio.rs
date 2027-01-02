@@ -3,11 +3,11 @@ use std::fs::File;
 use std::io::{self, BufReader, BufWriter};
 use std::path::PathBuf;
 
-mod lifecycle;
+mod filesystem;
 mod input;
+mod lifecycle;
 mod output;
 mod status;
-mod filesystem;
 
 #[cfg(test)]
 mod tests;

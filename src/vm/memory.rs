@@ -1,5 +1,5 @@
 // Legacy memory operations and memory accounting.
-use super::{ Vm, VmStatus, Op, Value, DEFAULT_SEGMENT };
+use super::{Op, Value, Vm, VmStatus, DEFAULT_SEGMENT};
 
 impl Vm {
     pub(super) fn execute_memory(&mut self, opcode: Op) -> Result<VmStatus, String> {

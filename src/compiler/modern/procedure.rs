@@ -1,15 +1,6 @@
 use super::{
-    Compiler,
-    Token,
-    BasicType,
-    Op,
-    Binding,
-    LOCAL_SLOT,
-    Procedure,
-    UserFunction,
-    HashMap,
-    ScopeBlock,
-    TryPhase,
+    BasicType, Binding, Compiler, HashMap, Op, Procedure, ScopeBlock, Token, TryPhase,
+    UserFunction, LOCAL_SLOT,
 };
 
 impl Compiler {
@@ -34,11 +25,13 @@ impl Compiler {
             None => (self.modern_symbol(&name), None),
         };
 
-        let signature = *self.modern
+        let signature = *self
+            .modern
             .as_ref()
             .unwrap()
-            .procedures.get(&symbol)
-            .ok_or_else(|| { format!("Missing procedure declaration: {symbol}") })?;
+            .procedures
+            .get(&symbol)
+            .ok_or_else(|| format!("Missing procedure declaration: {symbol}"))?;
 
         // 프로시저용 스코프 생성
         self.modern.as_mut().unwrap().scopes.push(HashMap::new());
@@ -50,12 +43,15 @@ impl Compiler {
 
             params.push(kind);
 
-            self.insert_binding("ME", Binding {
-                slot: LOCAL_SLOT,
-                kind,
-                array: false,
-                read_only: true,
-            });
+            self.insert_binding(
+                "ME",
+                Binding {
+                    slot: LOCAL_SLOT,
+                    kind,
+                    array: false,
+                    read_only: true,
+                },
+            );
         }
 
         self.expect(Token::LParen)?;
@@ -78,12 +74,15 @@ impl Compiler {
 
                 params.push(kind);
 
-                self.insert_binding(&param, Binding {
-                    slot,
-                    kind,
-                    array: false,
-                    read_only: false,
-                });
+                self.insert_binding(
+                    &param,
+                    Binding {
+                        slot,
+                        kind,
+                        array: false,
+                        read_only: false,
+                    },
+                );
 
                 if self.peek() != &Token::Comma {
                     break;
@@ -95,7 +94,11 @@ impl Compiler {
 
         self.expect(Token::RParen)?;
 
-        let result_type = if returns_value { self.parse_type(&name)? } else { BasicType::Single };
+        let result_type = if returns_value {
+            self.parse_type(&name)?
+        } else {
+            BasicType::Single
+        };
 
         self.expect(Token::Eof)?;
 
@@ -161,13 +164,17 @@ impl Compiler {
     }
 
     pub(in crate::compiler) fn modern_has_procedure(&self, name: &str) -> bool {
-        self.modern.as_ref().unwrap().procedures.contains_key(&self.modern_symbol(name))
+        self.modern
+            .as_ref()
+            .unwrap()
+            .procedures
+            .contains_key(&self.modern_symbol(name))
     }
 
     pub(in crate::compiler) fn modern_call(
         &mut self,
         name: &str,
-        statement: bool
+        statement: bool,
     ) -> Result<(), String> {
         let symbol = self.modern_symbol(name);
 
@@ -190,26 +197,26 @@ impl Compiler {
 
     pub(in crate::compiler) fn modern_return(&mut self) -> Result<(), String> {
         // Finally 내부에서 Return 금지
-        if
-            self.modern
-                .as_ref()
-                .unwrap()
-                .blocks.iter()
-                .any(|block| {
-                    matches!(block, ScopeBlock::Try {
-                        phase: TryPhase::Finally,
-                        ..
-                    })
-                })
-        {
+        if self.modern.as_ref().unwrap().blocks.iter().any(|block| {
+            matches!(
+                block,
+                ScopeBlock::Try {
+                    phase: TryPhase::Finally,
+                    ..
+                }
+            )
+        }) {
             return Err("RETURN is not allowed inside FINALLY".into());
         }
 
-        let returns_value = self.modern
+        let returns_value = self
+            .modern
             .as_ref()
             .unwrap()
-            .active.as_ref()
-            .ok_or("RETURN outside procedure")?.returns_value;
+            .active
+            .as_ref()
+            .ok_or("RETURN outside procedure")?
+            .returns_value;
 
         if returns_value {
             self.expression(1)?;
@@ -226,24 +233,23 @@ impl Compiler {
         &mut self,
         symbol: &str,
         statement: bool,
-        mut argc: u32
+        mut argc: u32,
     ) -> Result<(), String> {
-        let signature = *self.modern
+        let signature = *self
+            .modern
             .as_ref()
             .unwrap()
-            .procedures.get(symbol)
-            .ok_or_else(|| { format!("undefined procedure {symbol}") })?;
+            .procedures
+            .get(symbol)
+            .ok_or_else(|| format!("undefined procedure {symbol}"))?;
 
         if signature.returns_value == statement {
-            return Err(
-                (
-                    if statement {
-                        "FUNCTION must be used in an expression"
-                    } else {
-                        "SUB must be invoked with CALL"
-                    }
-                ).into()
-            );
+            return Err((if statement {
+                "FUNCTION must be used in an expression"
+            } else {
+                "SUB must be invoked with CALL"
+            })
+            .into());
         }
 
         self.expect(Token::LParen)?;
@@ -267,7 +273,11 @@ impl Compiler {
         }
 
         self.expect(Token::RParen)?;
-        self.modern.as_mut().unwrap().calls.push((signature.slot, argc, self.line));
+        self.modern
+            .as_mut()
+            .unwrap()
+            .calls
+            .push((signature.slot, argc, self.line));
         let op = if self.chunk.async_slots.contains(&signature.slot) {
             Op::SpawnTask
         } else {

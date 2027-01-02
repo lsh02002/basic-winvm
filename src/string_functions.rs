@@ -1,11 +1,11 @@
 use crate::value::Value;
 
 mod arguments;
-mod text_ops;
-mod conversion;
 mod binary;
-mod system;
+mod conversion;
 mod formatting;
+mod system;
+mod text_ops;
 
 #[cfg(test)]
 mod tests;
@@ -50,8 +50,9 @@ pub fn call(id: usize, args: &[Value]) -> Result<Value, String> {
     }
 
     match name {
-        "LEN" | "LEFT$" | "RIGHT$"
-        | "MID$" | "INSTR" | "SPACE$" | "STRING$" => text_ops::call(name, args),
+        "LEN" | "LEFT$" | "RIGHT$" | "MID$" | "INSTR" | "SPACE$" | "STRING$" => {
+            text_ops::call(name, args)
+        }
         "ASC" | "CHR$" | "STR$" | "VAL" | "HEX$" | "OCT$" => conversion::call(name, args),
         "MKI$" | "CVI" | "MKS$" | "MKD$" | "CVS" | "CVD" => binary::call(name, args),
         "DATE$" | "TIME$" | "ENVIRON$" => system::call(name, args),

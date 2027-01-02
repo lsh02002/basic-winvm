@@ -1,5 +1,5 @@
 // Variable and array declarations, assignment, typing and storage.
-use super::{Compiler, Op, Token, BasicType};
+use super::{BasicType, Compiler, Op, Token};
 
 impl Compiler {
     pub(super) fn global(&mut self, name: String) -> Result<u32, String> {
@@ -10,9 +10,8 @@ impl Compiler {
         if name.starts_with("FN") {
             return Err(format!("{name} is a reserved function name"));
         }
-        if
-            crate::builtins::lookup(&name).is_some() ||
-            crate::string_functions::lookup(&name).is_some()
+        if crate::builtins::lookup(&name).is_some()
+            || crate::string_functions::lookup(&name).is_some()
         {
             return Err(format!("{name} is a reserved builtin name"));
         }
@@ -111,9 +110,8 @@ impl Compiler {
         if name.starts_with("FN") {
             return Err(format!("{name} is a reserved function name"));
         }
-        if
-            crate::builtins::lookup(&name).is_some() ||
-            crate::string_functions::lookup(&name).is_some()
+        if crate::builtins::lookup(&name).is_some()
+            || crate::string_functions::lookup(&name).is_some()
         {
             return Err(format!("{name} is a reserved builtin name"));
         }
@@ -193,10 +191,9 @@ impl Compiler {
 
     pub(super) fn def_type_statement(&mut self, kind: BasicType) -> Result<(), String> {
         // 현재 구현에서는 변수 사용 전에만 선언 허용
-        if
-            !self.chunk.globals.is_empty() ||
-            !self.chunk.arrays.is_empty() ||
-            !self.chunk.function_names.is_empty()
+        if !self.chunk.globals.is_empty()
+            || !self.chunk.arrays.is_empty()
+            || !self.chunk.function_names.is_empty()
         {
             return Err("DEF type must precede variable and function use".into());
         }
@@ -245,7 +242,12 @@ impl Compiler {
             return BasicType::Double;
         }
 
-        let first = name.as_bytes().first().copied().unwrap_or(b'_').to_ascii_uppercase();
+        let first = name
+            .as_bytes()
+            .first()
+            .copied()
+            .unwrap_or(b'_')
+            .to_ascii_uppercase();
 
         if first.is_ascii_uppercase() {
             let index = (first - b'A') as usize;

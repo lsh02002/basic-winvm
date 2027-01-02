@@ -1,8 +1,8 @@
+use super::arguments::{length, position, text};
 use crate::value::Value;
-use super::arguments::{ length, position, text };
 
 pub(super) fn call(name: &str, args: &[Value]) -> Result<Value, String> {
-    use Value::{ Number, Text };
+    use Value::{Number, Text};
 
     let result = match name {
         // 문자열 길이
@@ -35,7 +35,11 @@ pub(super) fn call(name: &str, args: &[Value]) -> Result<Value, String> {
             let s = text(&args[0])?;
             let start = position(&args[1])? - 1;
 
-            let count = if args.len() == 3 { length(&args[2])? } else { usize::MAX };
+            let count = if args.len() == 3 {
+                length(&args[2])?
+            } else {
+                usize::MAX
+            };
 
             Text(s.chars().skip(start).take(count).collect())
         }
@@ -78,10 +82,10 @@ pub(super) fn call(name: &str, args: &[Value]) -> Result<Value, String> {
         "STRING$" => {
             let count = length(&args[0])?;
             let c = match &args[1] {
-                Number(_) => { char::from(length(&args[1])? as u8) }
-                Text(s) => { s.chars().next().ok_or("Illegal function call")? }
+                Number(_) => char::from(length(&args[1])? as u8),
+                Text(s) => s.chars().next().ok_or("Illegal function call")?,
 
-                | Value::Boolean(_)
+                Value::Boolean(_)
                 | Value::Record { .. }
                 | Value::Object { .. }
                 | Value::Collection { .. }

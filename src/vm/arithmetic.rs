@@ -1,5 +1,5 @@
 // Arithmetic, comparison and Boolean/integer logic.
-use super::{ Vm, VmStatus, Op, Value, bool_num };
+use super::{bool_num, Op, Value, Vm, VmStatus};
 
 impl Vm {
     pub(super) fn execute_arithmetic(&mut self, opcode: Op) -> Result<VmStatus, String> {
@@ -16,17 +16,15 @@ impl Vm {
 
                 let result = match (lhs, rhs) {
                     // Boolean 논리 연산
-                    (Value::Boolean(a), Value::Boolean(b)) => {
-                        Value::Boolean(match op {
-                            And => a && b,
-                            Or => a || b,
-                            Xor => a ^ b,
-                            Eqv => a == b,
-                            Imp => !a || b,
+                    (Value::Boolean(a), Value::Boolean(b)) => Value::Boolean(match op {
+                        And => a && b,
+                        Or => a || b,
+                        Xor => a ^ b,
+                        Eqv => a == b,
+                        Imp => !a || b,
 
-                            _ => unreachable!(),
-                        })
-                    }
+                        _ => unreachable!(),
+                    }),
 
                     // 기존 BASIC 숫자 비트 연산
                     (Value::Number(a), Value::Number(b)) => {
@@ -56,8 +54,8 @@ impl Vm {
 
             Not => {
                 let value = match self.pop()? {
-                    Value::Boolean(v) => { Value::Boolean(!v) }
-                    Value::Number(n) => { Value::Number(!Self::number_to_integer(n)? as f64) }
+                    Value::Boolean(v) => Value::Boolean(!v),
+                    Value::Number(n) => Value::Number(!Self::number_to_integer(n)? as f64),
                     _ => {
                         return Err("NOT requires Boolean or numeric operand".into());
                     }
@@ -106,7 +104,7 @@ impl Vm {
                 }
 
                 let result = match op {
-                    IntDiv => { a.checked_div(b).ok_or("Overflow")? }
+                    IntDiv => a.checked_div(b).ok_or("Overflow")?,
 
                     Mod => {
                         // i16 최소값 연산 중 오버플로 방지
@@ -124,61 +122,55 @@ impl Vm {
                 let lhs = self.pop()?;
 
                 let result = match (lhs, rhs) {
-                    (Value::Number(a), Value::Number(b)) => {
-                        match op {
-                            Add => Value::Number(a + b),
-                            Sub => Value::Number(a - b),
-                            Mul => Value::Number(a * b),
+                    (Value::Number(a), Value::Number(b)) => match op {
+                        Add => Value::Number(a + b),
+                        Sub => Value::Number(a - b),
+                        Mul => Value::Number(a * b),
 
-                            Div => {
-                                if b == 0.0 {
-                                    return Err("Division by zero".into());
-                                }
-
-                                Value::Number(a / b)
+                        Div => {
+                            if b == 0.0 {
+                                return Err("Division by zero".into());
                             }
 
-                            Eq => self.comparison(a == b),
-                            Ne => self.comparison(a != b),
-                            Lt => self.comparison(a < b),
-                            Le => self.comparison(a <= b),
-                            Gt => self.comparison(a > b),
-                            Ge => self.comparison(a >= b),
-
-                            _ => unreachable!(),
+                            Value::Number(a / b)
                         }
-                    }
 
-                    (Value::Text(mut a), Value::Text(b)) => {
-                        match op {
-                            Add => {
-                                a.push_str(&b);
-                                Value::Text(a)
-                            }
+                        Eq => self.comparison(a == b),
+                        Ne => self.comparison(a != b),
+                        Lt => self.comparison(a < b),
+                        Le => self.comparison(a <= b),
+                        Gt => self.comparison(a > b),
+                        Ge => self.comparison(a >= b),
 
-                            Eq => self.comparison(a == b),
-                            Ne => self.comparison(a != b),
-                            Lt => self.comparison(a < b),
-                            Le => self.comparison(a <= b),
-                            Gt => self.comparison(a > b),
-                            Ge => self.comparison(a >= b),
+                        _ => unreachable!(),
+                    },
 
-                            _ => {
-                                return Err("Invalid string operation".into());
-                            }
+                    (Value::Text(mut a), Value::Text(b)) => match op {
+                        Add => {
+                            a.push_str(&b);
+                            Value::Text(a)
                         }
-                    }
 
-                    (Value::Boolean(a), Value::Boolean(b)) => {
-                        match op {
-                            Eq => Value::Boolean(a == b),
-                            Ne => Value::Boolean(a != b),
+                        Eq => self.comparison(a == b),
+                        Ne => self.comparison(a != b),
+                        Lt => self.comparison(a < b),
+                        Le => self.comparison(a <= b),
+                        Gt => self.comparison(a > b),
+                        Ge => self.comparison(a >= b),
 
-                            _ => {
-                                return Err("Invalid Boolean operation".into());
-                            }
+                        _ => {
+                            return Err("Invalid string operation".into());
                         }
-                    }
+                    },
+
+                    (Value::Boolean(a), Value::Boolean(b)) => match op {
+                        Eq => Value::Boolean(a == b),
+                        Ne => Value::Boolean(a != b),
+
+                        _ => {
+                            return Err("Invalid Boolean operation".into());
+                        }
+                    },
 
                     _ => {
                         return Err("Type mismatch".into());
@@ -207,6 +199,10 @@ impl Vm {
     }
 
     pub(super) fn comparison(&self, value: bool) -> Value {
-        if self.chunk.modern { Value::Boolean(value) } else { Value::Number(bool_num(value)) }
+        if self.chunk.modern {
+            Value::Boolean(value)
+        } else {
+            Value::Number(bool_num(value))
+        }
     }
 }

@@ -33,7 +33,11 @@ impl Graphics {
         } else if (Key::Key0 as usize..=Key::Key9 as usize).contains(&n) {
             let digit = n - (Key::Key0 as usize);
 
-            let ch = if shift { b")!@#$%^&*("[digit] } else { b'0' + (digit as u8) };
+            let ch = if shift {
+                b")!@#$%^&*("[digit]
+            } else {
+                b'0' + (digit as u8)
+            };
 
             KeyCode::Char(ch as char)
 

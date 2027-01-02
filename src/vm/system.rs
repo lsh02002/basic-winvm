@@ -1,13 +1,13 @@
 // Clock, beeper and existing sound instructions.
-use super::{ Vm, VmStatus, Op, Value, Write };
 #[cfg(windows)]
 use super::win_beep;
+use super::{Op, Value, Vm, VmStatus, Write};
 
 impl Vm {
     pub(super) fn execute_system(
         &mut self,
         opcode: Op,
-        out: &mut impl Write
+        out: &mut impl Write,
     ) -> Result<VmStatus, String> {
         use Op::*;
         match opcode {
@@ -102,10 +102,16 @@ impl Vm {
             return Err("Illegal function call".into());
         }
 
-        let hour = parts[0].parse::<u32>().map_err(|_| "Illegal function call")?;
-        let minute = parts[1].parse::<u32>().map_err(|_| "Illegal function call")?;
+        let hour = parts[0]
+            .parse::<u32>()
+            .map_err(|_| "Illegal function call")?;
+        let minute = parts[1]
+            .parse::<u32>()
+            .map_err(|_| "Illegal function call")?;
         let second = if parts.len() == 3 {
-            parts[2].parse::<u32>().map_err(|_| "Illegal function call")?
+            parts[2]
+                .parse::<u32>()
+                .map_err(|_| "Illegal function call")?
         } else {
             0
         };

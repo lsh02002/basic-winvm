@@ -1,4 +1,4 @@
-use super::{ BasicType, Compiler, Op, Token };
+use super::{BasicType, Compiler, Op, Token};
 
 impl Compiler {
     pub(super) fn modern_new_collection(&mut self, name: &str) -> Result<(), String> {
@@ -16,7 +16,7 @@ impl Compiler {
         &mut self,
         name: &str,
         kind: BasicType,
-        statement: bool
+        statement: bool,
     ) -> Result<(), String> {
         self.expect(Token::Dot)?;
 
@@ -32,25 +32,25 @@ impl Compiler {
 
         // Opcode, 매개변수 개수, 반환값 여부
         let (op, argc, returns) = match (kind, method.as_str()) {
-            (BasicType::List, "ADD") => { (Op::ListAdd, 1, false) }
+            (BasicType::List, "ADD") => (Op::ListAdd, 1, false),
 
-            (BasicType::Dictionary, "ADD") => { (Op::DictionaryAdd, 2, false) }
+            (BasicType::Dictionary, "ADD") => (Op::DictionaryAdd, 2, false),
 
-            (BasicType::List, "INSERT") => { (Op::ListInsert, 2, false) }
+            (BasicType::List, "INSERT") => (Op::ListInsert, 2, false),
 
-            (BasicType::List, "CONTAINS") => { (Op::ListContains, 1, true) }
+            (BasicType::List, "CONTAINS") => (Op::ListContains, 1, true),
 
-            (BasicType::Dictionary, "CONTAINSKEY") => { (Op::DictionaryContainsKey, 1, true) }
+            (BasicType::Dictionary, "CONTAINSKEY") => (Op::DictionaryContainsKey, 1, true),
 
-            (_, "GET") => { (Op::CollectionGet, 1, true) }
+            (_, "GET") => (Op::CollectionGet, 1, true),
 
-            (_, "SET") => { (Op::CollectionSet, 2, false) }
+            (_, "SET") => (Op::CollectionSet, 2, false),
 
-            (_, "REMOVE") => { (Op::CollectionRemove, 1, false) }
+            (_, "REMOVE") => (Op::CollectionRemove, 1, false),
 
-            (_, "COUNT") => { (Op::CollectionCount, 0, true) }
+            (_, "COUNT") => (Op::CollectionCount, 0, true),
 
-            (_, "CLEAR") => { (Op::CollectionClear, 0, false) }
+            (_, "CLEAR") => (Op::CollectionClear, 0, false),
 
             _ => {
                 return Err(format!("Unknown {kind:?} method {method}"));
@@ -59,13 +59,11 @@ impl Compiler {
 
         // Sub / Function 사용 방식 검사
         if returns == statement {
-            return Err(
-                if returns {
-                    "Collection function must be used in an expression".into()
-                } else {
-                    "Collection mutator must be invoked with CALL".into()
-                }
-            );
+            return Err(if returns {
+                "Collection function must be used in an expression".into()
+            } else {
+                "Collection mutator must be invoked with CALL".into()
+            });
         }
 
         // 컬렉션 참조를 스택에 추가

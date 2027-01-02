@@ -8,7 +8,8 @@ impl Graphics {
             return;
         }
 
-        let glyph = BASIC_FONTS.get(ch)
+        let glyph = BASIC_FONTS
+            .get(ch)
             .or_else(|| BASIC_FONTS.get('?'))
             .unwrap_or([0; 8]);
 
@@ -59,7 +60,11 @@ impl Graphics {
                     let x = col * 8 + dx;
                     let y = HEIGHT - 8 + dy;
 
-                    let color = if (bits & (1u8 << dx)) != 0 { 0x000000 } else { 0xaaaaaa };
+                    let color = if (bits & (1u8 << dx)) != 0 {
+                        0x000000
+                    } else {
+                        0xaaaaaa
+                    };
 
                     self.framebuffer[y * WIDTH + x] = color;
                 }
@@ -104,7 +109,11 @@ impl Graphics {
                 for x in 0..8 {
                     let pixel = pixels[y * 8 + x];
 
-                    let target = if (glyph[y] & (1u8 << x)) != 0 { &mut fg } else { &mut bg };
+                    let target = if (glyph[y] & (1u8 << x)) != 0 {
+                        &mut fg
+                    } else {
+                        &mut bg
+                    };
 
                     if let Some(color) = *target {
                         if color != pixel {

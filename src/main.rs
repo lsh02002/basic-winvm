@@ -1,5 +1,8 @@
-use std::io::{ self, Read };
-use basic_winvm::{ compiler::{ compile, compile_legacy, compile_file }, vm::Vm };
+use basic_winvm::{
+    compiler::{compile, compile_file, compile_legacy},
+    vm::Vm,
+};
+use std::io::{self, Read};
 
 fn main() {
     if let Err(error) = run() {
@@ -36,15 +39,14 @@ fn run() -> Result<(), String> {
     let Some(path) = path else {
         return basic_winvm::editor::repl(dump);
     };
-    
+
     let chunk = if path != "-" && !legacy {
         compile_file(&path)?
     } else {
         let source = if path == "-" {
             let mut source = String::new();
 
-            io
-                ::stdin()
+            io::stdin()
                 .read_to_string(&mut source)
                 .map_err(|e| e.to_string())?;
 

@@ -1,5 +1,5 @@
-use crate::value::Value;
 use super::arguments::{integer, number, text};
+use crate::value::Value;
 
 pub(super) fn call(name: &str, args: &[Value]) -> Result<Value, String> {
     use Value::{Number, Text};
@@ -19,13 +19,13 @@ pub(super) fn call(name: &str, args: &[Value]) -> Result<Value, String> {
         }
 
         // MBF 실수 바이너리 변환
-        "MKS$" => { Text(encode_mbf(number(&args[0])?, 4)?) }
+        "MKS$" => Text(encode_mbf(number(&args[0])?, 4)?),
 
-        "MKD$" => { Text(encode_mbf(number(&args[0])?, 8)?) }
+        "MKD$" => Text(encode_mbf(number(&args[0])?, 8)?),
 
-        "CVS" => { Number(decode_mbf(&read_bytes::<4>(text(&args[0])?)?)?) }
+        "CVS" => Number(decode_mbf(&read_bytes::<4>(text(&args[0])?)?)?),
 
-        "CVD" => { Number(decode_mbf(&read_bytes::<8>(text(&args[0])?)?)?) }
+        "CVD" => Number(decode_mbf(&read_bytes::<8>(text(&args[0])?)?)?),
 
         _ => {
             return Err("Unknown string function".into());
@@ -36,10 +36,7 @@ pub(super) fn call(name: &str, args: &[Value]) -> Result<Value, String> {
 }
 
 fn bytes_to_text(bytes: &[u8]) -> String {
-    bytes
-        .iter()
-        .map(|&b| char::from(b))
-        .collect()
+    bytes.iter().map(|&b| char::from(b)).collect()
 }
 
 fn read_bytes<const N: usize>(s: &str) -> Result<[u8; N], String> {

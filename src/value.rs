@@ -61,7 +61,7 @@ impl BasicType {
             Self::Double => '#',
             Self::Text => '$',
             Self::Boolean => '?',
-            | Self::Record(_)
+            Self::Record(_)
             | Self::Object(_)
             | Self::List
             | Self::Dictionary
@@ -91,23 +91,18 @@ impl BasicType {
         match self {
             Self::Text => Value::Text(String::new()),
             Self::Boolean => Value::Boolean(false),
-            Self::Record(type_id) => {
-                Value::Record {
-                    type_id,
-                    fields: Vec::new(),
-                }
-            }
-            Self::Object(type_id) =>
-                Value::Object {
-                    type_id,
-                    object_id: None,
-                },
-            Self::List | Self::Dictionary => {
-                Value::Collection {
-                    kind: self,
-                    id: None,
-                }
-            }
+            Self::Record(type_id) => Value::Record {
+                type_id,
+                fields: Vec::new(),
+            },
+            Self::Object(type_id) => Value::Object {
+                type_id,
+                object_id: None,
+            },
+            Self::List | Self::Dictionary => Value::Collection {
+                kind: self,
+                id: None,
+            },
             Self::Closure => Value::Closure(None),
             Self::Task => Value::Task(None),
             _ => Value::Number(0.0),
@@ -116,44 +111,34 @@ impl BasicType {
 
     pub fn coerce(self, value: Value) -> Result<Value, String> {
         match (self, value) {
-            (Self::Task, Value::Task(id)) => { Ok(Value::Task(id)) }
-            (Self::Task, _) => { Err("Type mismatch: expected Task".into()) }
-            (Self::Closure, Value::Closure(value)) => { Ok(Value::Closure(value)) }
-            (Self::Closure, _) => { Err("Type mismatch: expected Closure".into()) }
-            (expected @ (Self::List | Self::Dictionary), Value::Collection { kind, id }) if
-                expected == kind
-            => {
+            (Self::Task, Value::Task(id)) => Ok(Value::Task(id)),
+            (Self::Task, _) => Err("Type mismatch: expected Task".into()),
+            (Self::Closure, Value::Closure(value)) => Ok(Value::Closure(value)),
+            (Self::Closure, _) => Err("Type mismatch: expected Closure".into()),
+            (expected @ (Self::List | Self::Dictionary), Value::Collection { kind, id })
+                if expected == kind =>
+            {
                 Ok(Value::Collection { kind, id })
             }
-            (Self::List | Self::Dictionary, _) => {
-                Err("Type mismatch: expected collection".into())
+            (Self::List | Self::Dictionary, _) => Err("Type mismatch: expected collection".into()),
+            (Self::Object(expected), Value::Object { type_id, object_id })
+                if expected == type_id =>
+            {
+                Ok(Value::Object { type_id, object_id })
             }
-            (Self::Object(expected), Value::Object { type_id, object_id }) if
-                expected == type_id
-            => {
-                Ok(Value::Object {
-                    type_id,
-                    object_id,
-                })
-            }
-            (Self::Object(_), _) => {
-                Err("Type mismatch: expected object of declared class".into())
-            }
+            (Self::Object(_), _) => Err("Type mismatch: expected object of declared class".into()),
             (Self::Record(expected), Value::Record { type_id, fields }) if expected == type_id => {
-                Ok(Value::Record {
-                    type_id,
-                    fields,
-                })
+                Ok(Value::Record { type_id, fields })
             }
             (Self::Record(_), _) => {
                 Err("Type mismatch: expected record of the declared type".into())
             }
 
-            (Self::Boolean, Value::Boolean(v)) => { Ok(Value::Boolean(v)) }
-            (Self::Boolean, _) => { Err("Type mismatch: expected Boolean".into()) }
+            (Self::Boolean, Value::Boolean(v)) => Ok(Value::Boolean(v)),
+            (Self::Boolean, _) => Err("Type mismatch: expected Boolean".into()),
 
-            (Self::Text, Value::Text(s)) => { Ok(Value::Text(s)) }
-            (Self::Text, _) => { Err("Type mismatch".into()) }
+            (Self::Text, Value::Text(s)) => Ok(Value::Text(s)),
+            (Self::Text, _) => Err("Type mismatch".into()),
 
             (kind, Value::Number(n)) => {
                 if !n.is_finite() {
@@ -171,9 +156,9 @@ impl BasicType {
                         n
                     }
 
-                    Self::Single => { n as f32 as f64 }
+                    Self::Single => n as f32 as f64,
                     Self::Double => n,
-                    | Self::Text
+                    Self::Text
                     | Self::Boolean
                     | Self::Record(_)
                     | Self::Object(_)
@@ -204,16 +189,31 @@ impl std::fmt::Display for Value {
         match self {
             Self::Number(n) => write!(f, "{n}"),
             Self::Text(s) => write!(f, "{s}"),
-            Self::Boolean(v) => { f.write_str(if *v { "True" } else { "False" }) }
-            Self::Record { type_id, .. } => { write!(f, "<record #{type_id}>") }
-            Self::Object { object_id: Some(id), .. } => { write!(f, "<object #{id}>") }
-            Self::Object { object_id: None, .. } => { f.write_str("Nothing") }
-            Self::Collection { kind, id: Some(id) } => { write!(f, "<{kind:?} #{id}>") }
-            Self::Collection { id: None, .. } => { f.write_str("Nothing") }
-            Self::Closure(Some(value)) => { write!(f, "<closure #{}>", value.slot) }
-            Self::Closure(None) => { f.write_str("Nothing") }
-            Self::Task(Some(id)) => { write!(f, "<task #{id}>") }
-            Self::Task(None) => { f.write_str("Nothing") }
+            Self::Boolean(v) => f.write_str(if *v { "True" } else { "False" }),
+            Self::Record { type_id, .. } => {
+                write!(f, "<record #{type_id}>")
+            }
+            Self::Object {
+                object_id: Some(id),
+                ..
+            } => {
+                write!(f, "<object #{id}>")
+            }
+            Self::Object {
+                object_id: None, ..
+            } => f.write_str("Nothing"),
+            Self::Collection { kind, id: Some(id) } => {
+                write!(f, "<{kind:?} #{id}>")
+            }
+            Self::Collection { id: None, .. } => f.write_str("Nothing"),
+            Self::Closure(Some(value)) => {
+                write!(f, "<closure #{}>", value.slot)
+            }
+            Self::Closure(None) => f.write_str("Nothing"),
+            Self::Task(Some(id)) => {
+                write!(f, "<task #{id}>")
+            }
+            Self::Task(None) => f.write_str("Nothing"),
         }
     }
 }

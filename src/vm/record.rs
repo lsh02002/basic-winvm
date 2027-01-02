@@ -1,6 +1,6 @@
 // User-defined record creation and field access.
-use super::{ Vm, VmStatus, Op, Value, BasicType };
 use super::ObjectInstance;
+use super::{BasicType, Op, Value, Vm, VmStatus};
 
 impl Vm {
     pub(super) fn execute_record(&mut self, opcode: Op) -> Result<VmStatus, String> {
@@ -28,7 +28,9 @@ impl Vm {
                 let mut target = self.pop()?;
                 let value = self.pop()?;
 
-                let path = self.chunk.field_paths
+                let path = self
+                    .chunk
+                    .field_paths
                     .get(index)
                     .ok_or("Invalid record field path")?
                     .clone();
@@ -62,17 +64,25 @@ impl Vm {
             return Err("Out of memory: object limit".into());
         }
 
-        let record = self.chunk.records.get(type_id as usize).ok_or("Invalid class")?;
+        let record = self
+            .chunk
+            .records
+            .get(type_id as usize)
+            .ok_or("Invalid class")?;
 
-        let cells = self.object_cells.checked_add(record.cells).ok_or("Object cell limit")?;
+        let cells = self
+            .object_cells
+            .checked_add(record.cells)
+            .ok_or("Object cell limit")?;
 
         if cells > 1_048_576 {
             return Err("Out of memory: object cell limit".into());
         }
 
-        let fields = record.fields
+        let fields = record
+            .fields
             .iter()
-            .map(|field| { self.chunk.default_value(field.kind) })
+            .map(|field| self.chunk.default_value(field.kind))
             .collect::<Result<Vec<_>, _>>()?;
         let id = self.objects.len();
 
@@ -108,21 +118,24 @@ impl Vm {
     fn get_member_field(&self, target: &Value, index: usize) -> Result<Value, String> {
         let fields = match target {
             Value::Record { fields, .. } => fields,
-            Value::Object { .. } => { &self.objects[self.object_index(target)?].fields }
+            Value::Object { .. } => &self.objects[self.object_index(target)?].fields,
 
             _ => {
                 return Err("Field access requires a record or object".into());
             }
         };
 
-        fields.get(index).cloned().ok_or("Invalid or uninitialized field".into())
+        fields
+            .get(index)
+            .cloned()
+            .ok_or("Invalid or uninitialized field".into())
     }
 
     fn set_member_field(
         &mut self,
         target: &mut Value,
         path: &[u32],
-        value: Value
+        value: Value,
     ) -> Result<(), String> {
         let (&index, rest) = path.split_first().ok_or("Empty field path")?;
         let index = index as usize;
@@ -147,7 +160,8 @@ impl Vm {
 
                 let kind = self.member_kind(self.objects[id].type_id, index)?;
 
-                let mut field = self.objects[id].fields
+                let mut field = self.objects[id]
+                    .fields
                     .get(index)
                     .ok_or("Uninitialized object field")?
                     .clone();
@@ -170,9 +184,14 @@ impl Vm {
     }
 
     fn member_kind(&self, type_id: u32, index: usize) -> Result<BasicType, String> {
-        let record = self.chunk.records.get(type_id as usize).ok_or("Invalid record type")?;
+        let record = self
+            .chunk
+            .records
+            .get(type_id as usize)
+            .ok_or("Invalid record type")?;
 
-        record.fields
+        record
+            .fields
             .get(index)
             .map(|field| field.kind)
             .ok_or("Invalid record field".into())

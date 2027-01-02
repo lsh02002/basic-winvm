@@ -20,7 +20,8 @@ impl Chunk {
     }
 
     pub fn read_arg(&self, offset: usize) -> Result<u32, String> {
-        let bytes: [u8; 4] = self.code
+        let bytes: [u8; 4] = self
+            .code
             .get(offset..offset + 4)
             .ok_or("truncated operand")?
             .try_into()

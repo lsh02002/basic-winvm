@@ -1,5 +1,5 @@
 // Numbered BASIC compilation and jump/error-handler fixups.
-use super::{Compiler, Chunk, Op, Token, BTreeMap, Fixup, scan_legacy};
+use super::{scan_legacy, BTreeMap, Chunk, Compiler, Fixup, Op, Token};
 
 pub fn compile_legacy(source: &str) -> Result<Chunk, String> {
     // Classic BASIC runs in numeric line order, not physical file order.
@@ -10,20 +10,22 @@ pub fn compile_legacy(source: &str) -> Result<Chunk, String> {
         if raw.is_empty() {
             continue;
         }
-        let digits = raw
-            .bytes()
-            .take_while(|b| b.is_ascii_digit())
-            .count();
+        let digits = raw.bytes().take_while(|b| b.is_ascii_digit()).count();
         if digits == 0 {
-            return Err(format!("source line {}: expected BASIC line number", physical + 1));
+            return Err(format!(
+                "source line {}: expected BASIC line number",
+                physical + 1
+            ));
         }
-        if
-            raw
-                .as_bytes()
-                .get(digits)
-                .is_some_and(|b| !b.is_ascii_whitespace())
+        if raw
+            .as_bytes()
+            .get(digits)
+            .is_some_and(|b| !b.is_ascii_whitespace())
         {
-            return Err(format!("source line {}: expected space after line number", physical + 1));
+            return Err(format!(
+                "source line {}: expected space after line number",
+                physical + 1
+            ));
         }
         let label = raw[..digits]
             .parse::<u32>()
@@ -37,7 +39,7 @@ pub fn compile_legacy(source: &str) -> Result<Chunk, String> {
 
     compiler.chunk.source_lines = program
         .iter()
-        .map(|(&line, &stmt)| { (line, stmt.to_string()) })
+        .map(|(&line, &stmt)| (line, stmt.to_string()))
         .collect();
 
     for (line, stmt) in program {
@@ -48,7 +50,9 @@ pub fn compile_legacy(source: &str) -> Result<Chunk, String> {
         compiler.data_labels.insert(line, compiler.chunk.data.len());
         compiler.tokens = scan_legacy(stmt).map_err(|e| format!("line {line}: {e}"))?;
         compiler.pos = 0;
-        compiler.compile_line().map_err(|e| format!("line {line}: {e}"))?;
+        compiler
+            .compile_line()
+            .map_err(|e| format!("line {line}: {e}"))?;
     }
 
     if !compiler.for_loops.is_empty() {
@@ -63,7 +67,8 @@ pub fn compile_legacy(source: &str) -> Result<Chunk, String> {
     compiler.emit(Op::Halt);
 
     for fix in &compiler.fixups {
-        let address = *compiler.labels
+        let address = *compiler
+            .labels
             .get(&fix.target)
             .ok_or_else(|| format!("line {}: undefined target {}", fix.line, fix.target))?;
         compiler.chunk.patch(fix.operand, address);
@@ -73,11 +78,10 @@ pub fn compile_legacy(source: &str) -> Result<Chunk, String> {
     compiler.chunk.statements.sort_by_key(|s| s.start);
 
     for fix in &compiler.restore_fixups {
-        let index = *compiler.data_labels
+        let index = *compiler
+            .data_labels
             .get(&fix.target)
-            .ok_or_else(|| {
-                format!("line {}: undefined RESTORE target {}", fix.line, fix.target)
-            })?;
+            .ok_or_else(|| format!("line {}: undefined RESTORE target {}", fix.line, fix.target))?;
 
         let index = u32::try_from(index).map_err(|_| "too many DATA entries")?;
 
@@ -90,8 +94,9 @@ pub fn compile_legacy(source: &str) -> Result<Chunk, String> {
 impl Compiler {
     pub(super) fn target(&mut self) -> Result<u32, String> {
         match self.advance() {
-            Token::Number(n) if n.fract() == 0.0 && n >= 0.0 && n <= (u32::MAX as f64) =>
-                Ok(n as u32),
+            Token::Number(n) if n.fract() == 0.0 && n >= 0.0 && n <= (u32::MAX as f64) => {
+                Ok(n as u32)
+            }
             other => Err(format!("expected integer line number, got {other:?}")),
         }
     }
@@ -161,7 +166,8 @@ impl Compiler {
             return Err("too many ON GOTO targets".into());
         }
 
-        let index = u32::try_from(self.chunk.on_tables.len()).map_err(|_| "too many jump tables")?;
+        let index =
+            u32::try_from(self.chunk.on_tables.len()).map_err(|_| "too many jump tables")?;
 
         self.chunk.on_tables.push((self.line, targets));
 

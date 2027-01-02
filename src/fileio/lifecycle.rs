@@ -72,10 +72,7 @@ impl FileTable {
 
         let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
 
-        self.handles.insert(number, FileEntry {
-            path,
-            handle,
-        });
+        self.handles.insert(number, FileEntry { path, handle });
 
         Ok(())
     }

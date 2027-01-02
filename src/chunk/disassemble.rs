@@ -13,7 +13,8 @@ impl Chunk {
                 out,
                 "{offset:04}  {:>5}  {op:?}",
                 self.lines.get(offset).copied().unwrap_or(0)
-            ).map_err(|e| e.to_string())?;
+            )
+            .map_err(|e| e.to_string())?;
             if op.has_operand() {
                 let arg = self.read_arg(ip)?;
                 ip += 4;

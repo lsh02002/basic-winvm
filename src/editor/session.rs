@@ -1,6 +1,9 @@
 use std::io::{BufRead, Write};
 
-use crate::{compiler::compile_legacy, vm::{Vm, VmStatus}};
+use crate::{
+    compiler::compile_legacy,
+    vm::{Vm, VmStatus},
+};
 
 use super::arguments::{parse_range, parse_renum_args};
 use super::Editor;

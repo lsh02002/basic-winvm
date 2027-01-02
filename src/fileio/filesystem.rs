@@ -1,5 +1,5 @@
-use std::{fs, io};
 use std::path::Path;
+use std::{fs, io};
 
 use super::{io_error, FileTable};
 
@@ -75,10 +75,7 @@ impl FileTable {
                 .parent()
                 .filter(|p| !p.as_os_str().is_empty())
                 .unwrap_or(Path::new("."));
-            let pattern = path
-                .file_name()
-                .and_then(|s| s.to_str())
-                .unwrap_or("*");
+            let pattern = path.file_name().and_then(|s| s.to_str()).unwrap_or("*");
 
             (directory, pattern)
         };

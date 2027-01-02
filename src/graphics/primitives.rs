@@ -46,7 +46,7 @@ impl Graphics {
         y2: i32,
         color: u8,
         filled: bool,
-        mut style: u16
+        mut style: u16,
     ) {
         let left = x1.min(x2);
         let right = x1.max(x2);
@@ -161,19 +161,18 @@ impl Graphics {
         color: u8,
         start: f64,
         end: f64,
-        aspect: f64
+        aspect: f64,
     ) -> Result<(), String> {
         use std::f64::consts::TAU;
 
-        if
-            !radius.is_finite() ||
-            !aspect.is_finite() ||
-            !start.is_finite() ||
-            !end.is_finite() ||
-            radius < 0.0 ||
-            aspect <= 0.0 ||
-            start.abs() > TAU + 0.000001 ||
-            end.abs() > TAU + 0.000001
+        if !radius.is_finite()
+            || !aspect.is_finite()
+            || !start.is_finite()
+            || !end.is_finite()
+            || radius < 0.0
+            || aspect <= 0.0
+            || start.abs() > TAU + 0.000001
+            || end.abs() > TAU + 0.000001
         {
             return Err("Illegal function call".into());
         }

@@ -1,4 +1,4 @@
-use super::{ check_name, Compiler, Token, BasicType, Op, Signature };
+use super::{check_name, BasicType, Compiler, Op, Signature, Token};
 use std::collections::HashSet;
 
 const GET_PREFIX: &str = "@PROPERTY_GET_";
@@ -31,7 +31,7 @@ fn member_name(t: &Token) -> Option<&str> {
 pub(super) fn lower_property_line(
     tokens: Vec<Token>,
     active: &mut Option<bool>,
-    in_class: bool
+    in_class: bool,
 ) -> Result<Vec<Token>, String> {
     use Token::*;
 
@@ -47,16 +47,16 @@ pub(super) fn lower_property_line(
         let getter = match tokens.as_slice() {
             [Property, Get, _, LParen, RParen, As, ty @ .., Eof] if !ty.is_empty() => true,
 
-            [Property, Set, _, LParen, Ident(_), As, ty @ .., RParen, Eof] if
-                !ty.is_empty() &&
-                !ty.contains(&Comma)
-            => false,
+            [Property, Set, _, LParen, Ident(_), As, ty @ .., RParen, Eof]
+                if !ty.is_empty() && !ty.contains(&Comma) =>
+            {
+                false
+            }
 
             _ => {
-                return Err(
-                    "Use PROPERTY GET name() AS type or \
-                     PROPERTY SET name(value AS type)".into()
-                );
+                return Err("Use PROPERTY GET name() AS type or \
+                     PROPERTY SET name(value AS type)"
+                    .into());
             }
         };
 
@@ -69,12 +69,8 @@ pub(super) fn lower_property_line(
         }
 
         let mut lowered = vec![
-            if getter {
-                Function
-            } else {
-                Sub
-            },
-            Ident(accessor_name(name, getter))
+            if getter { Function } else { Sub },
+            Ident(accessor_name(name, getter)),
         ];
 
         lowered.extend_from_slice(&tokens[3..]);
@@ -90,12 +86,11 @@ pub(super) fn lower_property_line(
         return Ok(vec![End, if getter { Function } else { Sub }, Eof]);
     }
 
-    if
-        active.is_some() &&
-        matches!(
+    if active.is_some()
+        && matches!(
             tokens.as_slice(),
-            [End, Property | Sub | Function | Class | Module, ..] |
-                [Sub | Function | Class | Type | Struct | Module, ..]
+            [End, Property | Sub | Function | Class | Module, ..]
+                | [Sub | Function | Class | Type | Struct | Module, ..]
         )
     {
         return Err("Close the accessor with END PROPERTY".into());
@@ -150,7 +145,7 @@ impl Compiler {
 
     fn property_signatures(
         &self,
-        name: &str
+        name: &str,
     ) -> Result<Option<(Option<Signature>, Option<Signature>)>, String> {
         let binding = self.checked_binding(name)?;
 
@@ -174,9 +169,15 @@ impl Compiler {
 
         let m = self.modern.as_ref().unwrap();
 
-        let getter = m.procedures.get(&accessor_symbol(&class.name, member, true)).copied();
+        let getter = m
+            .procedures
+            .get(&accessor_symbol(&class.name, member, true))
+            .copied();
 
-        let setter = m.procedures.get(&accessor_symbol(&class.name, member, false)).copied();
+        let setter = m
+            .procedures
+            .get(&accessor_symbol(&class.name, member, false))
+            .copied();
 
         if getter.is_none() && setter.is_none() {
             Ok(None)
@@ -186,7 +187,11 @@ impl Compiler {
     }
 
     fn emit_accessor_call(&mut self, signature: Signature, argc: u32) {
-        self.modern.as_mut().unwrap().calls.push((signature.slot, argc, self.line));
+        self.modern
+            .as_mut()
+            .unwrap()
+            .calls
+            .push((signature.slot, argc, self.line));
 
         self.emit_arg(Op::CallUser, ((signature.slot as u32) << 8) | argc);
     }
@@ -199,36 +204,41 @@ impl Compiler {
 
             let prefix = format!("{}.", class.name);
 
-            let names: HashSet<&str> = m.procedures
+            let names: HashSet<&str> = m
+                .procedures
                 .keys()
-                .filter_map(|symbol| { symbol.strip_prefix(prefix.as_str()) })
+                .filter_map(|symbol| symbol.strip_prefix(prefix.as_str()))
                 .filter_map(|name| {
-                    name.strip_prefix(GET_PREFIX).or_else(|| name.strip_prefix(SET_PREFIX))
+                    name.strip_prefix(GET_PREFIX)
+                        .or_else(|| name.strip_prefix(SET_PREFIX))
                 })
                 .collect();
 
             for name in names {
-                if
-                    class.fields.iter().any(|field| field.name == name) ||
-                    m.procedures.contains_key(&format!("{}.{name}", class.name))
+                if class.fields.iter().any(|field| field.name == name)
+                    || m.procedures.contains_key(&format!("{}.{name}", class.name))
                 {
                     return Err(format!("Duplicate class member {}.{name}", class.name));
                 }
 
-                let getter = m.procedures
+                let getter = m
+                    .procedures
                     .get(&accessor_symbol(&class.name, name, true))
                     .map(|sig| {
-                        self.chunk.functions
+                        self.chunk
+                            .functions
                             .iter()
                             .find(|f| f.slot == sig.slot)
                             .ok_or("Missing property getter")
                     })
                     .transpose()?;
 
-                let setter = m.procedures
+                let setter = m
+                    .procedures
                     .get(&accessor_symbol(&class.name, name, false))
                     .map(|sig| {
-                        self.chunk.functions
+                        self.chunk
+                            .functions
                             .iter()
                             .find(|f| f.slot == sig.slot)
                             .ok_or("Missing property setter")
@@ -239,21 +249,28 @@ impl Compiler {
 
                 if let Some(get) = getter {
                     if !get.returns_value || get.params.len() != 1 || get.params[0] != receiver {
-                        return Err(format!("Invalid getter signature for {}.{name}", class.name));
+                        return Err(format!(
+                            "Invalid getter signature for {}.{name}",
+                            class.name
+                        ));
                     }
                 }
 
                 if let Some(set) = setter {
                     if set.returns_value || set.params.len() != 2 || set.params[0] != receiver {
-                        return Err(format!("Invalid setter signature for {}.{name}", class.name));
+                        return Err(format!(
+                            "Invalid setter signature for {}.{name}",
+                            class.name
+                        ));
                     }
                 }
 
                 if let (Some(get), Some(set)) = (getter, setter) {
                     if get.result_type != set.params[1] {
-                        return Err(
-                            format!("PROPERTY GET/SET type mismatch for {}.{name}", class.name)
-                        );
+                        return Err(format!(
+                            "PROPERTY GET/SET type mismatch for {}.{name}",
+                            class.name
+                        ));
                     }
                 }
             }

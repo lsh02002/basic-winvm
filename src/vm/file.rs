@@ -1,11 +1,11 @@
 // BASIC file I/O.
-use super::{ Vm, VmStatus, Op, Value, Write, file_number };
+use super::{file_number, Op, Value, Vm, VmStatus, Write};
 
 impl Vm {
     pub(super) fn execute_file(
         &mut self,
         opcode: Op,
-        out: &mut impl Write
+        out: &mut impl Write,
     ) -> Result<VmStatus, String> {
         use Op::*;
         match opcode {
@@ -53,16 +53,20 @@ impl Vm {
                                 Value::Text(text) => {
                                     format!("\"{}\"", text.replace('"', "\"\""))
                                 }
-                                Value::Number(n) => { n.to_string() }
+                                Value::Number(n) => n.to_string(),
                                 Value::Boolean(v) => {
-                                    if v { "True".into() } else { "False".into() }
+                                    if v {
+                                        "True".into()
+                                    } else {
+                                        "False".into()
+                                    }
                                 }
                                 Value::Record { .. } => {
                                     return Err(
                                         "WRITE requires a scalar value, not a record".into()
                                     );
                                 }
-                                | Value::Object { .. }
+                                Value::Object { .. }
                                 | Value::Collection { .. }
                                 | Value::Closure(_)
                                 | Value::Task(_) => {
@@ -99,7 +103,8 @@ impl Vm {
                                 self.files.newline(number)?;
                             }
                             let current = self.files.column(number)?;
-                            self.files.write_text(number, &" ".repeat(target - current))?;
+                            self.files
+                                .write_text(number, &" ".repeat(target - current))?;
                         } else {
                             self.files.write_text(number, &" ".repeat(n as usize))?;
                         }
@@ -147,7 +152,9 @@ impl Vm {
                     Value::Text(text)
                 } else {
                     let normalized = text.trim().replace('D', "E").replace('d', "e");
-                    let number = normalized.parse::<f64>().map_err(|_| "expected numeric input")?;
+                    let number = normalized
+                        .parse::<f64>()
+                        .map_err(|_| "expected numeric input")?;
                     if !number.is_finite() {
                         return Err("Overflow".into());
                     }
@@ -186,7 +193,8 @@ impl Vm {
     }
 
     pub(super) fn file_number_at(&self, depth: usize) -> Result<u8, String> {
-        let index = self.stack
+        let index = self
+            .stack
             .len()
             .checked_sub(depth + 1)
             .ok_or("stack underflow")?;

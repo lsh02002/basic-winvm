@@ -1,7 +1,7 @@
 use std::mem;
-use std::time::{ Duration, Instant };
+use std::time::{Duration, Instant};
 
-use super::{ ErrorFrame, ExceptionRecord, FnFrame, Op, ReturnFrame, TryFrame, Value, Vm, VmStatus };
+use super::{ErrorFrame, ExceptionRecord, FnFrame, Op, ReturnFrame, TryFrame, Value, Vm, VmStatus};
 
 const MAX_TASKS: usize = 4096;
 
@@ -107,7 +107,11 @@ impl Vm {
                     return Err("Invalid async function".into());
                 }
 
-                let start = self.stack.len().checked_sub(argc).ok_or("stack underflow")?;
+                let start = self
+                    .stack
+                    .len()
+                    .checked_sub(argc)
+                    .ok_or("stack underflow")?;
                 let args = self.stack.split_off(start);
 
                 self.add_task(TaskState::Pending {
@@ -216,13 +220,11 @@ impl Vm {
         let now = Instant::now();
 
         for task in &mut self.tasks {
-            if
-                matches!(
+            if matches!(
                 task,
                 TaskState::Timer(deadline)
                     if *deadline <= now
-            )
-            {
+            ) {
                 *task = TaskState::Finished(Ok(Value::Boolean(true)));
             }
         }
@@ -243,24 +245,26 @@ impl Vm {
             self.refresh_timers();
 
             // 완료된 Task를 기다리는 실행 환경 검색
-            let ready = self.tasks
-                .iter()
-                .enumerate()
-                .find_map(|(id, state)| {
-                    if let TaskState::Waiting { target, .. } = state {
-                        if let Some(TaskState::Finished(result)) = self.tasks.get(*target) {
-                            return Some((id, result.clone()));
-                        }
+            let ready = self.tasks.iter().enumerate().find_map(|(id, state)| {
+                if let TaskState::Waiting { target, .. } = state {
+                    if let Some(TaskState::Finished(result)) = self.tasks.get(*target) {
+                        return Some((id, result.clone()));
                     }
+                }
 
-                    None
-                });
+                None
+            });
 
             // 대기 중이던 Task 재개
             if let Some((id, result)) = ready {
                 let state = mem::replace(&mut self.tasks[id], TaskState::Running);
 
-                let TaskState::Waiting { context, await_offset, .. } = state else {
+                let TaskState::Waiting {
+                    context,
+                    await_offset,
+                    ..
+                } = state
+                else {
                     return Err("Invalid waiting task".into());
                 };
 
@@ -281,14 +285,19 @@ impl Vm {
             }
 
             // 아직 시작하지 않은 Task 검색
-            if
-                let Some(id) = self.tasks
-                    .iter()
-                    .position(|state| { matches!(state, TaskState::Pending { .. }) })
+            if let Some(id) = self
+                .tasks
+                .iter()
+                .position(|state| matches!(state, TaskState::Pending { .. }))
             {
                 let state = mem::replace(&mut self.tasks[id], TaskState::Running);
 
-                let TaskState::Pending { slot, args, call_site } = state else {
+                let TaskState::Pending {
+                    slot,
+                    args,
+                    call_site,
+                } = state
+                else {
                     return Err("Invalid pending task".into());
                 };
 
@@ -313,14 +322,13 @@ impl Vm {
 
             // 실행 가능한 코드가 없다면
             // 가장 가까운 타이머 완료 시각 검색
-            let deadline = self.tasks
+            let deadline = self
+                .tasks
                 .iter()
-                .filter_map(|state| {
-                    match state {
-                        TaskState::Timer(deadline) => { Some(*deadline) }
+                .filter_map(|state| match state {
+                    TaskState::Timer(deadline) => Some(*deadline),
 
-                        _ => None,
-                    }
+                    _ => None,
                 })
                 .min();
 

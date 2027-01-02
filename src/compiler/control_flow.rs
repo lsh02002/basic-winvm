@@ -1,5 +1,5 @@
 // Structured and legacy block compilation.
-use super::{ Compiler, Op, Token, BasicType, StatementSpan, ForLoop, WhileLoop };
+use super::{BasicType, Compiler, ForLoop, Op, StatementSpan, Token, WhileLoop};
 
 impl Compiler {
     pub(super) fn for_statement(&mut self) -> Result<(), String> {
@@ -14,20 +14,17 @@ impl Compiler {
         let name = self.typed_name(&name);
 
         // ★ 기존 name.ends_with('$') 검사 교체
-        if
-            matches!(
-                kind,
-                BasicType::Text |
-                    BasicType::Boolean |
-                    BasicType::Record(_) |
-                    BasicType::Object(_) |
-                    BasicType::List |
-                    BasicType::Dictionary |
-                    BasicType::Closure |
-                    BasicType::Task
-
-            )
-        {
+        if matches!(
+            kind,
+            BasicType::Text
+                | BasicType::Boolean
+                | BasicType::Record(_)
+                | BasicType::Object(_)
+                | BasicType::List
+                | BasicType::Dictionary
+                | BasicType::Closure
+                | BasicType::Task
+        ) {
             return Err("FOR requires a numeric variable".into());
         }
 
@@ -158,10 +155,7 @@ impl Compiler {
 
             let end = self.chunk.code.len();
 
-            self.chunk.statements.push(StatementSpan {
-                start,
-                end,
-            });
+            self.chunk.statements.push(StatementSpan { start, end });
 
             if self.peek() == &Token::Colon {
                 self.advance();
@@ -224,7 +218,11 @@ impl Compiler {
         let info = self.for_loops.pop().ok_or("NEXT without FOR")?;
 
         // 내부 WHILE이 닫혔는지 검사
-        if self.while_loops.last().is_some_and(|w| w.start > info.start) {
+        if self
+            .while_loops
+            .last()
+            .is_some_and(|w| w.start > info.start)
+        {
             return Err("expected WEND before NEXT".into());
         }
 
@@ -233,7 +231,10 @@ impl Compiler {
             let name = self.typed_name(&name);
 
             if name != info.variable {
-                return Err(format!("expected NEXT {}, got NEXT {}", info.variable, name));
+                return Err(format!(
+                    "expected NEXT {}, got NEXT {}",
+                    info.variable, name
+                ));
             }
         }
 

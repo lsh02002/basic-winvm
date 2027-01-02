@@ -1,8 +1,12 @@
 use crate::value::Value;
 
-use rusqlite::{ Connection, params_from_iter, types::{ Value as SqlValue, ValueRef } };
+use rusqlite::{
+    params_from_iter,
+    types::{Value as SqlValue, ValueRef},
+    Connection,
+};
 
-use std::{ mem::size_of, time::Duration };
+use std::{mem::size_of, time::Duration};
 
 const MAX_ROWS: usize = 10_000;
 const MAX_COLUMNS: usize = 128;
@@ -21,7 +25,7 @@ pub(crate) enum DbCell {
 impl DbCell {
     pub(crate) fn to_value(&self) -> Value {
         match self {
-            Self::Null => { Value::Text(String::new()) }
+            Self::Null => Value::Text(String::new()),
 
             Self::Integer(number) => {
                 if (-MAX_SAFE_INTEGER..=MAX_SAFE_INTEGER).contains(number) {
@@ -32,9 +36,9 @@ impl DbCell {
                 }
             }
 
-            Self::Real(number) => { Value::Number(*number) }
+            Self::Real(number) => Value::Number(*number),
 
-            Self::Text(text) => { Value::Text(text.clone()) }
+            Self::Text(text) => Value::Text(text.clone()),
         }
     }
 
@@ -43,11 +47,11 @@ impl DbCell {
         match self {
             Self::Null => String::new(),
 
-            Self::Integer(number) => { number.to_string() }
+            Self::Integer(number) => number.to_string(),
 
-            Self::Real(number) => { number.to_string() }
+            Self::Real(number) => number.to_string(),
 
-            Self::Text(text) => { text.clone() }
+            Self::Text(text) => text.clone(),
         }
     }
 }
@@ -62,8 +66,8 @@ impl QueryResult {
     pub(crate) fn cell(&self, row: usize, column: usize) -> Result<&DbCell, String> {
         self.rows
             .get(row)
-            .and_then(|row| { row.get(column) })
-            .ok_or_else(|| { "Database cell out of range".into() })
+            .and_then(|row| row.get(column))
+            .ok_or_else(|| "Database cell out of range".into())
     }
 }
 
@@ -88,10 +92,9 @@ fn sql_parameter(value: Value) -> Result<SqlValue, String> {
                 return Err("Invalid SQL number".into());
             }
 
-            if
-                number.fract() == 0.0 &&
-                number >= -(MAX_SAFE_INTEGER as f64) &&
-                number <= (MAX_SAFE_INTEGER as f64)
+            if number.fract() == 0.0
+                && number >= -(MAX_SAFE_INTEGER as f64)
+                && number <= (MAX_SAFE_INTEGER as f64)
             {
                 Ok(SqlValue::Integer(number as i64))
             } else {
@@ -99,11 +102,11 @@ fn sql_parameter(value: Value) -> Result<SqlValue, String> {
             }
         }
 
-        Value::Text(text) => { Ok(SqlValue::Text(text)) }
+        Value::Text(text) => Ok(SqlValue::Text(text)),
 
-        Value::Boolean(value) => { Ok(SqlValue::Integer(if value { 1 } else { 0 })) }
+        Value::Boolean(value) => Ok(SqlValue::Integer(if value { 1 } else { 0 })),
 
-        _ => { Err("Unsupported SQL parameter type".into()) }
+        _ => Err("Unsupported SQL parameter type".into()),
     }
 }
 
@@ -113,7 +116,9 @@ fn sql_parameters(args: Vec<Value>) -> Result<Vec<SqlValue>, String> {
 
 impl DbRuntime {
     fn connection(&self) -> Result<&Connection, String> {
-        self.connection.as_ref().ok_or_else(|| { "Database is not open".into() })
+        self.connection
+            .as_ref()
+            .ok_or_else(|| "Database is not open".into())
     }
 
     pub(crate) fn open(&mut self, path: &str) -> Result<(), String> {
@@ -127,10 +132,14 @@ impl DbRuntime {
 
         let connection = Connection::open(path).map_err(sql_error)?;
 
-        connection.busy_timeout(Duration::from_secs(3)).map_err(sql_error)?;
+        connection
+            .busy_timeout(Duration::from_secs(3))
+            .map_err(sql_error)?;
 
         // Foreign Key 검사 활성화
-        connection.pragma_update(None, "foreign_keys", "ON").map_err(sql_error)?;
+        connection
+            .pragma_update(None, "foreign_keys", "ON")
+            .map_err(sql_error)?;
 
         self.connection = Some(connection);
 
@@ -208,7 +217,9 @@ impl DbRuntime {
                 .map(str::to_string)
                 .collect::<Vec<String>>();
 
-            let mut sql_rows = statement.query(params_from_iter(params.iter())).map_err(sql_error)?;
+            let mut sql_rows = statement
+                .query(params_from_iter(params.iter()))
+                .map_err(sql_error)?;
 
             let mut rows = Vec::new();
 
@@ -225,14 +236,14 @@ impl DbRuntime {
                     let raw = row.get_ref(index).map_err(sql_error)?;
 
                     let text_bytes = match raw {
-                        ValueRef::Text(bytes) => { bytes.len() }
+                        ValueRef::Text(bytes) => bytes.len(),
 
                         _ => 0,
                     };
 
                     used_bytes = used_bytes
                         .checked_add(size_of::<DbCell>())
-                        .and_then(|size| { size.checked_add(text_bytes) })
+                        .and_then(|size| size.checked_add(text_bytes))
                         .ok_or("Query result too large")?;
 
                     if used_bytes > MAX_RESULT_BYTES {
@@ -240,9 +251,9 @@ impl DbRuntime {
                     }
 
                     let value = match raw {
-                        ValueRef::Null => { DbCell::Null }
+                        ValueRef::Null => DbCell::Null,
 
-                        ValueRef::Integer(number) => { DbCell::Integer(number) }
+                        ValueRef::Integer(number) => DbCell::Integer(number),
 
                         ValueRef::Real(number) => {
                             if !number.is_finite() {
@@ -253,9 +264,8 @@ impl DbRuntime {
                         }
 
                         ValueRef::Text(bytes) => {
-                            let text = std::str
-                                ::from_utf8(bytes)
-                                .map_err(|_| { "Invalid database text" })?;
+                            let text =
+                                std::str::from_utf8(bytes).map_err(|_| "Invalid database text")?;
 
                             DbCell::Text(text.to_string())
                         }
@@ -271,11 +281,7 @@ impl DbRuntime {
                 rows.push(values);
             }
 
-            QueryResult {
-                columns,
-
-                rows,
-            }
+            QueryResult { columns, rows }
         };
 
         // 성공한 경우에만 이전 조회 결과 교체
@@ -287,7 +293,9 @@ impl DbRuntime {
     pub(crate) fn result(&self) -> Result<&QueryResult, String> {
         self.connection()?;
 
-        self.result.as_ref().ok_or_else(|| { "No database query result".into() })
+        self.result
+            .as_ref()
+            .ok_or_else(|| "No database query result".into())
     }
 
     pub(crate) fn begin(&mut self) -> Result<(), String> {
@@ -297,7 +305,9 @@ impl DbRuntime {
             return Err("Transaction is already active".into());
         }
 
-        connection.execute_batch("BEGIN IMMEDIATE").map_err(sql_error)?;
+        connection
+            .execute_batch("BEGIN IMMEDIATE")
+            .map_err(sql_error)?;
 
         Ok(())
     }

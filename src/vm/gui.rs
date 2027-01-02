@@ -1,4 +1,4 @@
-use super::{ Op, Value, Vm, VmStatus };
+use super::{Op, Value, Vm, VmStatus};
 
 fn window_dimension(number: f64) -> Result<i32, String> {
     if !number.is_finite() || number.fract() != 0.0 || !(100.0..=8192.0).contains(&number) {
@@ -31,10 +31,10 @@ impl Vm {
                     return Err("Cannot open GUI while SCREEN is active".into());
                 }
 
-                self.gui.open(&title, width, height)?;
-
                 #[cfg(windows)]
-                self.gui_handlers.clear();
+                self.open_gui_window(0, &title, width, height)?;
+                #[cfg(not(windows))]
+                self.gui.open(&title, width, height)?;
             }
 
             GuiRun => {
@@ -50,6 +50,10 @@ impl Vm {
             }
 
             GuiPoll => {
+                #[cfg(windows)]
+                self.poll_gui_windows()?;
+
+                #[cfg(not(windows))]
                 self.gui.poll()?;
             }
 
@@ -59,14 +63,8 @@ impl Vm {
                 self.stack.push(Value::Boolean(open));
             }
 
-            | GuiAddControl
-            | GuiSetText
-            | GuiGetText
-            | GuiSetChecked
-            | GuiIsChecked
-            | GuiAddItem
-            | GuiSelectItem
-            | GuiSelectedIndex => {
+            GuiAddControl | GuiSetText | GuiGetText | GuiSetChecked | GuiIsChecked | GuiAddItem
+            | GuiSelectItem | GuiSelectedIndex => {
                 self.execute_gui_control(opcode)?;
             }
             GuiAddHandler | GuiRemoveHandler => {
@@ -76,29 +74,14 @@ impl Vm {
                 #[cfg(not(windows))]
                 return Err("GUI events require Windows".into());
             }
-            | GuiSetProgress
-            | GuiGetProgress
-            | GuiAddMenuItem
-            | GuiStartTimer
-            | GuiStopTimer
+            GuiSetProgress | GuiGetProgress | GuiAddMenuItem | GuiStartTimer | GuiStopTimer
             | GuiMessageBox => {
                 self.execute_gui_extended(opcode)?;
             }
-            | GuiOpenFileDialog
-            | GuiSaveFileDialog
-            | GuiGridAddColumn
-            | GuiGridAddRow
-            | GuiGridSetCell
-            | GuiGridGetCell
-            | GuiGridSelectedRow
-            | GuiGridRowCount
-            | GuiGridClear
-            | GuiTreeAddNode
-            | GuiTreeSelectedNode
-            | GuiTabAdd
-            | GuiTabAttach
-            | GuiTabSelect
-            | GuiTabSelectedIndex => {
+            GuiOpenFileDialog | GuiSaveFileDialog | GuiGridAddColumn | GuiGridAddRow
+            | GuiGridSetCell | GuiGridGetCell | GuiGridSelectedRow | GuiGridRowCount
+            | GuiGridClear | GuiTreeAddNode | GuiTreeSelectedNode | GuiTabAdd | GuiTabAttach
+            | GuiTabSelect | GuiTabSelectedIndex => {
                 self.execute_gui_advanced(opcode)?;
             }
             _ => {
@@ -112,13 +95,14 @@ impl Vm {
 
 #[cfg(windows)]
 fn control_integer(number: f64, min: i32, max: i32) -> Result<i32, String> {
-    if
-        !number.is_finite() ||
-        number.fract() != 0.0 ||
-        number < (min as f64) ||
-        number > (max as f64)
+    if !number.is_finite()
+        || number.fract() != 0.0
+        || number < (min as f64)
+        || number > (max as f64)
     {
-        return Err(format!("Control value must be an integer from {min} to {max}"));
+        return Err(format!(
+            "Control value must be an integer from {min} to {max}"
+        ));
     }
 
     Ok(number as i32)
@@ -150,7 +134,8 @@ impl Vm {
 
                 let kind = self.pop_text()?;
 
-                self.gui.add_control(&kind, id, &text, x, y, width, height)?;
+                self.gui
+                    .add_control(&kind, id, &text, x, y, width, height)?;
             }
 
             GuiSetText => {
@@ -302,7 +287,9 @@ impl Vm {
             GuiOpenFileDialog | GuiSaveFileDialog => {
                 let pattern = self.pop_text()?;
                 let title = self.pop_text()?;
-                let path = self.gui.file_dialog(&title, &pattern, opcode == GuiSaveFileDialog)?;
+                let path = self
+                    .gui
+                    .file_dialog(&title, &pattern, opcode == GuiSaveFileDialog)?;
 
                 self.stack.push(Value::Text(path));
             }

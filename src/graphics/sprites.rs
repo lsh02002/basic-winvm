@@ -123,7 +123,7 @@ impl Graphics {
 
         let words = bytes
             .chunks_exact(2)
-            .map(|b| { i16::from_le_bytes([b[0], b[1]]) })
+            .map(|b| i16::from_le_bytes([b[0], b[1]]))
             .collect();
 
         self.last_point = (x2, y2);
@@ -136,7 +136,7 @@ impl Graphics {
         x: i32,
         y: i32,
         words: &[i16],
-        mode: PutMode
+        mode: PutMode,
     ) -> Result<(), String> {
         let bpp = sprite_bpp(self.mode as u8);
         let (width, height, required) = sprite_layout(words, bpp)?;

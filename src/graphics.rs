@@ -4,15 +4,15 @@ use std::time::Instant;
 use crossterm::event::KeyEvent;
 use minifb::Window;
 
+mod coordinates;
 mod display;
+mod draw;
+mod input;
+mod palette;
 mod pixels;
 mod primitives;
 mod sprites;
 mod text;
-mod input;
-mod coordinates;
-mod draw;
-mod palette;
 
 #[cfg(test)]
 mod tests;
@@ -28,8 +28,8 @@ pub const HEIGHT: usize = 200;
 pub const PAGE_COUNT: usize = 8;
 
 pub const PALETTE: [u32; 16] = [
-    0x000000, 0x0000aa, 0x00aa00, 0x00aaaa, 0xaa0000, 0xaa00aa, 0xaa5500, 0xaaaaaa, 0x555555, 0x5555ff,
-    0x55ff55, 0x55ffff, 0xff5555, 0xff55ff, 0xffff55, 0xffffff,
+    0x000000, 0x0000aa, 0x00aa00, 0x00aaaa, 0xaa0000, 0xaa00aa, 0xaa5500, 0xaaaaaa, 0x555555,
+    0x5555ff, 0x55ff55, 0x55ffff, 0xff5555, 0xff55ff, 0xffff55, 0xffffff,
 ];
 
 pub struct Graphics {

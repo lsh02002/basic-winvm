@@ -18,11 +18,16 @@ mod controls;
 
 #[cfg(windows)]
 mod native {
-    use std::{ io, mem::zeroed, ptr::{ null, null_mut }, sync::OnceLock };
+    use std::{
+        io,
+        mem::zeroed,
+        ptr::{null, null_mut},
+        sync::OnceLock,
+    };
 
     use windows_sys::Win32::{
-        Foundation::{ HWND, LPARAM, LRESULT, WPARAM },
-        Graphics::Gdi::{ GetSysColorBrush, COLOR_WINDOW },
+        Foundation::{HWND, LPARAM, LRESULT, WPARAM},
+        Graphics::Gdi::{GetSysColorBrush, COLOR_WINDOW},
         System::LibraryLoader::GetModuleHandleW,
         UI::WindowsAndMessaging::*,
     };
@@ -52,7 +57,7 @@ mod native {
         hwnd: HWND,
         message: u32,
         wparam: WPARAM,
-        lparam: LPARAM
+        lparam: LPARAM,
     ) -> LRESULT {
         super::gui_events::record_message(hwnd, message, wparam, lparam);
 
@@ -60,8 +65,8 @@ mod native {
     }
 
     fn register_window_class() -> Result<(), String> {
-        WINDOW_CLASS.get_or_init(|| {
-            unsafe {
+        WINDOW_CLASS
+            .get_or_init(|| unsafe {
                 let instance = GetModuleHandleW(null());
 
                 if instance.is_null() {
@@ -85,8 +90,8 @@ mod native {
                 }
 
                 Ok(())
-            }
-        }).clone()
+            })
+            .clone()
     }
 
     impl GuiRuntime {
@@ -123,7 +128,7 @@ mod native {
                     null_mut(),
                     null_mut(),
                     instance,
-                    null()
+                    null(),
                 );
 
                 if hwnd.is_null() {
@@ -141,7 +146,7 @@ mod native {
 
         pub(crate) fn is_open(&mut self) -> bool {
             if let Some(hwnd) = self.hwnd {
-                if (unsafe { IsWindow(hwnd) }) != 0 {
+                if !self.window_destroyed() && (unsafe { IsWindow(hwnd) }) != 0 {
                     return true;
                 }
             }
@@ -171,14 +176,12 @@ mod native {
             Ok(())
         }
 
-        pub(crate) fn poll(&mut self) -> Result<(), String> {
-            let _capture = super::gui_events::capture(&self.events);
+        pub(crate) fn poll_windows<'a>(windows: impl Iterator<Item = &'a Self>) -> bool {
+            let _captures: Vec<_> = windows
+                .map(|window| super::gui_events::capture(&window.events))
+                .collect();
 
             for _ in 0..64 {
-                if !self.is_open() {
-                    break;
-                }
-
                 let mut message: MSG = unsafe { zeroed() };
 
                 let received = unsafe { PeekMessageW(&mut message, null_mut(), 0, 0, PM_REMOVE) };
@@ -188,8 +191,7 @@ mod native {
                 }
 
                 if message.message == WM_QUIT {
-                    self.close()?;
-                    break;
+                    return true;
                 }
 
                 unsafe {
@@ -198,9 +200,60 @@ mod native {
                 }
             }
 
-            self.is_open();
+            false
+        }
+
+        fn checked_window(&mut self) -> Result<HWND, String> {
+            if !self.is_open() {
+                return Err("GUI window is not open".into());
+            }
+
+            self.hwnd.ok_or_else(|| "GUI window is not open".into())
+        }
+
+        pub(crate) fn set_window_title(&mut self, title: &str) -> Result<(), String> {
+            if title.contains('\0') {
+                return Err("Invalid window title".into());
+            }
+
+            let hwnd = self.checked_window()?;
+            let text = wide(title);
+
+            if (unsafe { SetWindowTextW(hwnd, text.as_ptr()) }) == 0 {
+                return Err(os_error());
+            }
 
             Ok(())
+        }
+
+        pub(crate) fn move_window(&mut self, x: i32, y: i32, w: i32, h: i32) -> Result<(), String> {
+            let hwnd = self.checked_window()?;
+
+            let result = unsafe {
+                SetWindowPos(hwnd, null_mut(), x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE)
+            };
+
+            if result == 0 {
+                return Err(os_error());
+            }
+
+            Ok(())
+        }
+
+        pub(crate) fn set_window_visible(&mut self, visible: bool) -> Result<(), String> {
+            let hwnd = self.checked_window()?;
+
+            unsafe {
+                ShowWindow(hwnd, if visible { SW_SHOW } else { SW_HIDE });
+            }
+
+            Ok(())
+        }
+
+        pub(crate) fn focus_window(&mut self) -> Result<bool, String> {
+            let hwnd = self.checked_window()?;
+
+            Ok((unsafe { SetForegroundWindow(hwnd) }) != 0)
         }
     }
 
@@ -221,7 +274,7 @@ mod native {
             &mut self,
             _title: &str,
             _width: i32,
-            _height: i32
+            _height: i32,
         ) -> Result<(), String> {
             Err("Windows GUI is only available on Windows".into())
         }

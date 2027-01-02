@@ -1,5 +1,5 @@
 // Built-in functions, string functions and random numbers.
-use super::{ Vm, VmStatus, Op, Value };
+use super::{Op, Value, Vm, VmStatus};
 
 impl Vm {
     pub(super) fn execute_functions(&mut self, opcode: Op) -> Result<VmStatus, String> {
@@ -11,10 +11,15 @@ impl Vm {
                 let id = operand >> 8;
                 let argc = operand & 0xff;
 
-                let start = self.stack.len().checked_sub(argc).ok_or("Stack underflow")?;
+                let start = self
+                    .stack
+                    .len()
+                    .checked_sub(argc)
+                    .ok_or("Stack underflow")?;
                 let args = self.stack.split_off(start);
-                let result = if
-                    crate::string_functions::FUNCTIONS.get(id).is_some_and(|f| f.0 == "TIME$")
+                let result = if crate::string_functions::FUNCTIONS
+                    .get(id)
+                    .is_some_and(|f| f.0 == "TIME$")
                 {
                     if !args.is_empty() {
                         return Err("Wrong number of arguments".into());
@@ -40,7 +45,7 @@ impl Vm {
                 let mode = self.arg()?;
 
                 let seed = if mode == 0 {
-                    use std::time::{ SystemTime, UNIX_EPOCH };
+                    use std::time::{SystemTime, UNIX_EPOCH};
 
                     SystemTime::now()
                         .duration_since(UNIX_EPOCH)
@@ -119,10 +124,14 @@ impl Vm {
 
             let result = match name {
                 "EOF" => {
-                    if self.files.eof(number)? { -1.0 } else { 0.0 }
+                    if self.files.eof(number)? {
+                        -1.0
+                    } else {
+                        0.0
+                    }
                 }
-                "LOF" => { self.files.lof(number)? as f64 }
-                "LOC" => { self.files.loc(number)? as f64 }
+                "LOF" => self.files.lof(number)? as f64,
+                "LOC" => self.files.loc(number)? as f64,
                 _ => unreachable!(),
             };
 
@@ -163,11 +172,11 @@ impl Vm {
                 (self.print_col as f64) + 1.0
             }
 
-            "CSRLIN" => { self.screen_row as f64 }
+            "CSRLIN" => self.screen_row as f64,
 
-            "ERR" => { self.last_error_code as f64 }
+            "ERR" => self.last_error_code as f64,
 
-            "ERL" => { self.last_error_line as f64 }
+            "ERL" => self.last_error_line as f64,
 
             // 일반 수학 함수
             _ => {

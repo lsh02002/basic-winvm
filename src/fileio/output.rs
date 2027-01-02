@@ -37,7 +37,7 @@ impl FileTable {
         let entry = self.handles.get(&number).ok_or("Bad file number")?;
 
         match &entry.handle {
-            FileHandle::Output { column, .. } => { Ok(*column) }
+            FileHandle::Output { column, .. } => Ok(*column),
 
             _ => Err("Bad file mode".into()),
         }

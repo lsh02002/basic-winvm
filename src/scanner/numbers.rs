@@ -1,6 +1,10 @@
 use super::Token;
 
-pub(super) fn scan_radix(source: &str, start: usize, mut i: usize) -> Result<(Token, usize), String> {
+pub(super) fn scan_radix(
+    source: &str,
+    start: usize,
+    mut i: usize,
+) -> Result<(Token, usize), String> {
     let s = source.as_bytes();
     use Token::Number;
     let radix = match s.get(i) {
@@ -28,15 +32,19 @@ pub(super) fn scan_radix(source: &str, start: usize, mut i: usize) -> Result<(To
         return Err(format!("expected numeric literal at column {}", start + 1));
     }
 
-    let value = u16
-        ::from_str_radix(&source[begin..i], radix)
-        .map_err(|_| "numeric literal overflow")?;
+    let value =
+        u16::from_str_radix(&source[begin..i], radix).map_err(|_| "numeric literal overflow")?;
 
     // 16비트 부호 있는 정수로 변환
     Ok((Number(value as i16 as f64), i))
 }
 
-pub(super) fn scan_decimal(source: &str, start: usize, mut i: usize, c: u8) -> Result<(Token, usize), String> {
+pub(super) fn scan_decimal(
+    source: &str,
+    start: usize,
+    mut i: usize,
+    c: u8,
+) -> Result<(Token, usize), String> {
     let s = source.as_bytes();
     use Token::Number;
     // 정수 부분
@@ -79,7 +87,7 @@ pub(super) fn scan_decimal(source: &str, start: usize, mut i: usize, c: u8) -> R
 
     let value = literal
         .parse::<f64>()
-        .map_err(|_| { format!("invalid number at column {}", start + 1) })?;
+        .map_err(|_| format!("invalid number at column {}", start + 1))?;
 
     if !value.is_finite() {
         return Err("number out of range".into());

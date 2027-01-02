@@ -1,5 +1,5 @@
 // Token cursor and bytecode emission.
-use super::{Compiler, Op, Token, modern};
+use super::{modern, Compiler, Op, Token};
 
 impl Compiler {
     pub(super) fn address(&self) -> Result<u32, String> {

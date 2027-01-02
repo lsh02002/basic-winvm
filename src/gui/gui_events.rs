@@ -1,19 +1,17 @@
-use super::{ native::GuiRuntime, controls::ControlKind };
+use super::{controls::ControlKind, native::GuiRuntime};
 
-use std::{ cell::RefCell, collections::{ HashMap, VecDeque }, rc::{ Rc, Weak } };
+use std::{
+    cell::RefCell,
+    collections::{HashMap, VecDeque},
+    rc::{Rc, Weak},
+};
 
 use windows_sys::Win32::{
-    Foundation::{ HWND, LPARAM, WPARAM },
+    Foundation::{HWND, LPARAM, WPARAM},
     UI::{
         Controls::{
-            NMHDR,
-            NMLISTVIEW,
-            LVN_ITEMCHANGED,
-            LVIF_STATE,
-            LVIS_SELECTED,
-            TVN_SELCHANGEDW,
-            TVN_SELCHANGEDA,
-            TCN_SELCHANGE,
+            LVIF_STATE, LVIS_SELECTED, LVN_ITEMCHANGED, NMHDR, NMLISTVIEW, TCN_SELCHANGE,
+            TVN_SELCHANGEDA, TVN_SELCHANGEDW,
         },
         WindowsAndMessaging::*,
     },
@@ -69,6 +67,7 @@ enum RawEvent {
 pub(super) struct QueueState {
     pending: VecDeque<RawEvent>,
     accepting_commands: bool,
+    destroyed: bool,
 }
 
 pub(super) type EventQueue = Rc<RefCell<QueueState>>;
@@ -103,11 +102,7 @@ impl Drop for CaptureGuard {
 
 // Windows Window Procedure에서 호출
 pub(super) fn record_message(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) {
-    if
-        message != WM_COMMAND &&
-        message != WM_DESTROY &&
-        message != WM_TIMER &&
-        message != WM_NOTIFY
+    if message != WM_COMMAND && message != WM_DESTROY && message != WM_TIMER && message != WM_NOTIFY
     {
         return;
     }
@@ -133,8 +128,8 @@ pub(super) fn record_message(hwnd: HWND, message: u32, wparam: WPARAM, lparam: L
 
         // 창 종료
         if message == WM_DESTROY {
+            state.destroyed = true;
             state.pending.clear();
-
             state.pending.push_back(RawEvent::Closed);
 
             return;
@@ -165,9 +160,7 @@ pub(super) fn record_message(hwnd: HWND, message: u32, wparam: WPARAM, lparam: L
                     return;
                 }
 
-                if
-                    ((notification.uOldState ^ notification.uNewState) & (LVIS_SELECTED as u32)) ==
-                    0
+                if ((notification.uOldState ^ notification.uNewState) & (LVIS_SELECTED as u32)) == 0
                 {
                     return;
                 }
@@ -219,14 +212,16 @@ impl GuiRuntime {
         self.events = EventQueue::default();
 
         WINDOWS.with(|windows| {
-            windows.borrow_mut().insert(hwnd, Rc::downgrade(&self.events));
+            windows
+                .borrow_mut()
+                .insert(hwnd, Rc::downgrade(&self.events));
         });
     }
 
     pub(crate) fn validate_gui_event(
         &mut self,
         id: u16,
-        event: GuiEventKind
+        event: GuiEventKind,
     ) -> Result<(), String> {
         if !self.is_open() {
             return Err("GUI window is not open".into());
@@ -263,16 +258,15 @@ impl GuiRuntime {
 
         let valid = matches!(
             (control.kind, event),
-
-            (ControlKind::Button, GuiEventKind::Click) |
-                (ControlKind::TextBox, GuiEventKind::TextChanged) |
-                (ControlKind::CheckBox, GuiEventKind::CheckedChanged) |
-                (ControlKind::ComboBox, GuiEventKind::SelectionChanged) |
-                (ControlKind::ListBox, GuiEventKind::SelectionChanged) |
-                (ControlKind::RadioButton, GuiEventKind::CheckedChanged) |
-                (ControlKind::DataGrid, GuiEventKind::SelectionChanged) |
-                (ControlKind::TreeView, GuiEventKind::SelectionChanged) |
-                (ControlKind::TabControl, GuiEventKind::SelectionChanged)
+            (ControlKind::Button, GuiEventKind::Click)
+                | (ControlKind::TextBox, GuiEventKind::TextChanged)
+                | (ControlKind::CheckBox, GuiEventKind::CheckedChanged)
+                | (ControlKind::ComboBox, GuiEventKind::SelectionChanged)
+                | (ControlKind::ListBox, GuiEventKind::SelectionChanged)
+                | (ControlKind::RadioButton, GuiEventKind::CheckedChanged)
+                | (ControlKind::DataGrid, GuiEventKind::SelectionChanged)
+                | (ControlKind::TreeView, GuiEventKind::SelectionChanged)
+                | (ControlKind::TabControl, GuiEventKind::SelectionChanged)
         );
 
         if !valid {
@@ -291,7 +285,11 @@ impl GuiRuntime {
                     return Some((0, GuiEventKind::FormClosed));
                 }
 
-                RawEvent::Command { id, notification, child } => {
+                RawEvent::Command {
+                    id,
+                    notification,
+                    child,
+                } => {
                     let Some(control) = self.controls.get(&id) else {
                         continue;
                     };
@@ -357,8 +355,9 @@ impl GuiRuntime {
                     let valid = match control.kind {
                         ControlKind::DataGrid => code == (LVN_ITEMCHANGED as u32),
 
-                        ControlKind::TreeView =>
-                            code == (TVN_SELCHANGEDW as u32) || code == (TVN_SELCHANGEDA as u32),
+                        ControlKind::TreeView => {
+                            code == (TVN_SELCHANGEDW as u32) || code == (TVN_SELCHANGEDA as u32)
+                        }
 
                         ControlKind::TabControl => code == (TCN_SELCHANGE as u32),
 
@@ -378,5 +377,13 @@ impl GuiRuntime {
                 }
             }
         }
+    }
+
+    pub(super) fn window_destroyed(&self) -> bool {
+        self.events.borrow().destroyed
+    }
+
+    pub(crate) fn has_pending_gui_events(&self) -> bool {
+        !self.events.borrow().pending.is_empty()
     }
 }

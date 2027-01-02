@@ -1,4 +1,4 @@
-use super::{ Compiler, Token, BasicType, Op, PendingRecord, RecordType, RecordField, check_name };
+use super::{check_name, BasicType, Compiler, Op, PendingRecord, RecordField, RecordType, Token};
 
 impl Compiler {
     pub(super) fn record_identifier(&mut self) -> Result<String, String> {
@@ -33,9 +33,11 @@ impl Compiler {
 
         self.expect(Token::Eof)?;
 
-        if
-            BasicType::from_name(&name).is_some() ||
-            matches!(name.as_str(), "INTEGER" | "SINGLE" | "DOUBLE" | "STRING" | "BOOLEAN")
+        if BasicType::from_name(&name).is_some()
+            || matches!(
+                name.as_str(),
+                "INTEGER" | "SINGLE" | "DOUBLE" | "STRING" | "BOOLEAN"
+            )
         {
             return Err(format!("Invalid record type name {name}"));
         }
@@ -48,9 +50,8 @@ impl Compiler {
 
         let name = self.modern_symbol(&name);
 
-        if
-            self.chunk.records.iter().any(|record| record.name == name) ||
-            self.modern.as_ref().unwrap().procedures.contains_key(&name)
+        if self.chunk.records.iter().any(|record| record.name == name)
+            || self.modern.as_ref().unwrap().procedures.contains_key(&name)
         {
             return Err(format!("Duplicate record type {name}"));
         }
@@ -99,7 +100,9 @@ impl Compiler {
 
             for field in &record.fields {
                 if let BasicType::Record(id) = field.kind {
-                    let nested = self.chunk.records
+                    let nested = self
+                        .chunk
+                        .records
                         .get(id as usize)
                         .ok_or("Invalid nested record")?;
 
@@ -150,10 +153,7 @@ impl Compiler {
             return Err("Too many record fields".into());
         }
 
-        record.fields.push(RecordField {
-            name,
-            kind,
-        });
+        record.fields.push(RecordField { name, kind });
 
         Ok(())
     }
@@ -180,12 +180,17 @@ impl Compiler {
                 }
             };
 
-            let record = self.chunk.records.get(type_id as usize).ok_or("Invalid record type")?;
-            let (index, field) = record.fields
+            let record = self
+                .chunk
+                .records
+                .get(type_id as usize)
+                .ok_or("Invalid record type")?;
+            let (index, field) = record
+                .fields
                 .iter()
                 .enumerate()
-                .find(|(_, field)| { field.name == field_name })
-                .ok_or_else(|| { format!("Unknown field {field_name} in {}", record.name) })?;
+                .find(|(_, field)| field.name == field_name)
+                .ok_or_else(|| format!("Unknown field {field_name} in {}", record.name))?;
 
             path.push(u32::try_from(index).map_err(|_| "Too many record fields")?);
 
@@ -241,9 +246,8 @@ impl Compiler {
         self.expression(1)?;
         self.emit_arg(Op::GetGlobal, slot);
 
-        let index = u32
-            ::try_from(self.chunk.field_paths.len())
-            .map_err(|_| "Too many field paths")?;
+        let index =
+            u32::try_from(self.chunk.field_paths.len()).map_err(|_| "Too many field paths")?;
 
         self.chunk.field_paths.push(path);
         self.emit_arg(Op::SetFieldPath, index);
@@ -255,7 +259,7 @@ impl Compiler {
     pub(super) fn finish_record(
         &mut self,
         record: PendingRecord,
-        is_class: bool
+        is_class: bool,
     ) -> Result<u32, String> {
         if record.fields.is_empty() && !is_class {
             return Err("Record type requires at least one field".into());
@@ -266,7 +270,11 @@ impl Compiler {
 
         for field in &record.fields {
             if let BasicType::Record(id) = field.kind {
-                let nested = self.chunk.records.get(id as usize).ok_or("Invalid nested record")?;
+                let nested = self
+                    .chunk
+                    .records
+                    .get(id as usize)
+                    .ok_or("Invalid nested record")?;
 
                 cells = cells.checked_add(nested.cells).ok_or("Record too large")?;
 

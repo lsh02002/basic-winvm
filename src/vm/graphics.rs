@@ -1,18 +1,7 @@
 // Graphics instructions, sprites and graphical text.
 use super::{
-    Vm,
-    VmStatus,
-    Op,
-    Value,
-    BasicType,
-    Write,
-    KeyCode,
-    Graphics,
-    PAGE_COUNT,
-    PutMode,
-    sprite_layout,
-    TEXT_COLS,
-    TEXT_ROWS,
+    sprite_layout, BasicType, Graphics, KeyCode, Op, PutMode, Value, Vm, VmStatus, Write,
+    PAGE_COUNT, TEXT_COLS, TEXT_ROWS,
 };
 
 impl Vm {
@@ -27,19 +16,22 @@ impl Vm {
 
             op @ (Pset | Preset) => {
                 let has_color = self.arg()? != 0;
-                let color = if has_color { Some(self.pop_graphics_color()? as u8) } else { None };
+                let color = if has_color {
+                    Some(self.pop_graphics_color()? as u8)
+                } else {
+                    None
+                };
                 let y = self.pop_graphics_int()?;
                 let x = self.pop_graphics_int()?;
-                let graphics = self.graphics
+                let graphics = self
+                    .graphics
                     .as_mut()
                     .ok_or("illegal function call: graphics required")?;
-                let color = color.unwrap_or(
-                    if op == Pset {
-                        graphics.foreground
-                    } else {
-                        graphics.background
-                    }
-                );
+                let color = color.unwrap_or(if op == Pset {
+                    graphics.foreground
+                } else {
+                    graphics.background
+                });
 
                 graphics.pset(x, y, color);
                 graphics.last_point = (x, y);
@@ -48,7 +40,8 @@ impl Vm {
             Point => {
                 let y = self.pop_graphics_int()?;
                 let x = self.pop_graphics_int()?;
-                let graphics = self.graphics
+                let graphics = self
+                    .graphics
                     .as_ref()
                     .ok_or("illegal function call: graphics required")?;
                 let color = graphics.point(x, y);
@@ -85,7 +78,8 @@ impl Vm {
                     Some((x1, y1))
                 };
 
-                let graphics = self.graphics
+                let graphics = self
+                    .graphics
                     .as_mut()
                     .ok_or("illegal function call: graphics required")?;
 
@@ -107,9 +101,21 @@ impl Vm {
 
             Circle => {
                 let mask = self.arg()?;
-                let aspect = if (mask & 8) != 0 { self.pop_number()? } else { 1.0 };
-                let end = if (mask & 4) != 0 { self.pop_number()? } else { std::f64::consts::TAU };
-                let start = if (mask & 2) != 0 { self.pop_number()? } else { 0.0 };
+                let aspect = if (mask & 8) != 0 {
+                    self.pop_number()?
+                } else {
+                    1.0
+                };
+                let end = if (mask & 4) != 0 {
+                    self.pop_number()?
+                } else {
+                    std::f64::consts::TAU
+                };
+                let start = if (mask & 2) != 0 {
+                    self.pop_number()?
+                } else {
+                    0.0
+                };
                 let color = if (mask & 1) != 0 {
                     Some(self.pop_graphics_color()? as u8)
                 } else {
@@ -142,7 +148,8 @@ impl Vm {
                 let y = self.pop_graphics_int()?;
                 let x = self.pop_graphics_int()?;
 
-                let graphics = self.graphics
+                let graphics = self
+                    .graphics
                     .as_mut()
                     .ok_or("illegal function call: graphics required")?;
 
@@ -161,7 +168,8 @@ impl Vm {
                     return Err("illegal screen page".into());
                 }
 
-                let graphics = self.graphics
+                let graphics = self
+                    .graphics
                     .as_mut()
                     .ok_or("illegal function call: graphics required")?;
 
@@ -232,20 +240,25 @@ impl Vm {
                 let y1 = self.pop_graphics_int()?;
                 let x1 = self.pop_graphics_int()?;
 
-                let graphics = self.graphics
+                let graphics = self
+                    .graphics
                     .as_mut()
                     .ok_or("illegal function call: graphics required")?;
 
                 let words = graphics.get_sprite(x1, y1, x2, y2)?;
 
-                let array = self.arrays
+                let array = self
+                    .arrays
                     .get_mut(slot)
                     .and_then(Option::as_mut)
                     .ok_or("array not dimensioned")?;
 
-                let end = offset.checked_add(words.len()).ok_or("sprite array too small")?;
+                let end = offset
+                    .checked_add(words.len())
+                    .ok_or("sprite array too small")?;
 
-                let destination = array.values
+                let destination = array
+                    .values
                     .get_mut(offset..end)
                     .ok_or("sprite array too small")?;
 
@@ -263,7 +276,8 @@ impl Vm {
                 let y = self.pop_graphics_int()?;
                 let x = self.pop_graphics_int()?;
                 let words = self.read_sprite_words(slot, offset)?;
-                let graphics = self.graphics
+                let graphics = self
+                    .graphics
                     .as_mut()
                     .ok_or("illegal function call: graphics required")?;
 
@@ -281,7 +295,7 @@ impl Vm {
                     let base = self.stack.len().checked_sub(2).ok_or("stack underflow")?;
 
                     match (&self.stack[base], &self.stack[base + 1]) {
-                        (Value::Number(px), Value::Number(py)) => { (*px as i32, *py as i32) }
+                        (Value::Number(px), Value::Number(py)) => (*px as i32, *py as i32),
 
                         _ => {
                             return Err("Type mismatch".into());
@@ -385,6 +399,11 @@ impl Vm {
 
         let mode = args[0].ok_or("illegal screen mode")?;
 
+        #[cfg(windows)]
+        if mode != 0 && self.gui_window_count() != 0 {
+            return Err("Cannot use SCREEN while GUI windows are open".into());
+        }
+
         if let Some(color_switch) = args[1] {
             if !(0..=1).contains(&color_switch) {
                 return Err("illegal screen color switch".into());
@@ -427,7 +446,11 @@ impl Vm {
             }
         }
 
-        self.text_width = if mode == 1 || mode == 7 { TEXT_COLS } else { 80 };
+        self.text_width = if mode == 1 || mode == 7 {
+            TEXT_COLS
+        } else {
+            80
+        };
         self.print_col = 0;
         self.screen_row = 1;
 
@@ -441,45 +464,66 @@ impl Vm {
     pub(super) fn sprite_address(&mut self, operand: usize) -> Result<(usize, usize), String> {
         let slot = operand >> 4;
         let indexed = (operand & 8) != 0;
-        let indices = if indexed { Some(self.pop_array_indices()?) } else { None };
+        let indices = if indexed {
+            Some(self.pop_array_indices()?)
+        } else {
+            None
+        };
         let name = self.chunk.arrays.get(slot).ok_or("invalid array slot")?;
 
         // 문자열 배열은 사용 불가
-        if matches!(BasicType::stored(name), BasicType::Text | BasicType::Boolean) {
+        if matches!(
+            BasicType::stored(name),
+            BasicType::Text | BasicType::Boolean
+        ) {
             return Err("Type mismatch".into());
         }
 
-        let array = self.arrays.get(slot).and_then(Option::as_ref).ok_or("array not dimensioned")?;
+        let array = self
+            .arrays
+            .get(slot)
+            .and_then(Option::as_ref)
+            .ok_or("array not dimensioned")?;
 
-        let offset = if let Some(indices) = indices { array.offset(&indices)? } else { 0 };
+        let offset = if let Some(indices) = indices {
+            array.offset(&indices)?
+        } else {
+            0
+        };
 
         Ok((slot, offset))
     }
 
     pub(super) fn sprite_word(value: &Value) -> Result<i16, String> {
         match value {
-            Value::Number(n) if
-                n.is_finite() &&
-                n.fract() == 0.0 &&
-                (-32768.0..=32767.0).contains(n)
-            => {
+            Value::Number(n)
+                if n.is_finite() && n.fract() == 0.0 && (-32768.0..=32767.0).contains(n) =>
+            {
                 Ok(*n as i16)
             }
 
-            _ => { Err("invalid sprite array data".into()) }
+            _ => Err("invalid sprite array data".into()),
         }
     }
 
     pub(super) fn read_sprite_words(&self, slot: usize, offset: usize) -> Result<Vec<i16>, String> {
-        let array = self.arrays.get(slot).and_then(Option::as_ref).ok_or("array not dimensioned")?;
+        let array = self
+            .arrays
+            .get(slot)
+            .and_then(Option::as_ref)
+            .ok_or("array not dimensioned")?;
         let values = array.values.get(offset..).ok_or("subscript out of range")?;
 
         if values.len() < 2 {
             return Err("sprite array too small".into());
         }
 
-        let header = [Self::sprite_word(&values[0])?, Self::sprite_word(&values[1])?];
-        let bpp = self.graphics
+        let header = [
+            Self::sprite_word(&values[0])?,
+            Self::sprite_word(&values[1])?,
+        ];
+        let bpp = self
+            .graphics
             .as_ref()
             .ok_or("illegal function call: graphics required")?
             .sprite_bits_per_pixel();

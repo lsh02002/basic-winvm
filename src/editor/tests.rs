@@ -45,7 +45,10 @@ fn renum_arguments() {
     assert_eq!(parse_renum_args(""), Ok((10, 0, 10)));
     assert_eq!(parse_renum_args("100,,20"), Ok((100, 0, 20)));
     assert_eq!(parse_renum_args(",20,"), Ok((10, 20, 10)));
-    assert_eq!(parse_renum_args("10,20,30,40"), Err("invalid RENUM arguments".into()));
+    assert_eq!(
+        parse_renum_args("10,20,30,40"),
+        Err("invalid RENUM arguments".into())
+    );
     assert_eq!(parse_renum_args("x"), Err("invalid RENUM number".into()));
 }
 
@@ -63,15 +66,18 @@ fn renum_updates_jump_targets_and_preserves_comments() {
 
     editor.renum(100, 0, 10).unwrap();
 
-    assert_eq!(editor.source(), concat!(
-        "100 ON X GOTO 110,120\n",
-        "110 IF X THEN 120\n",
-        "120 PRINT \"GOTO 10\" ' GOTO 10\n",
-        "130 REM GOTO 10\n",
-        "140 ON ERROR GOTO 0\n",
-        "150 RESUME 0\n",
-        "160 ON KEY(1) GOSUB 0\n",
-    ));
+    assert_eq!(
+        editor.source(),
+        concat!(
+            "100 ON X GOTO 110,120\n",
+            "110 IF X THEN 120\n",
+            "120 PRINT \"GOTO 10\" ' GOTO 10\n",
+            "130 REM GOTO 10\n",
+            "140 ON ERROR GOTO 0\n",
+            "150 RESUME 0\n",
+            "160 ON KEY(1) GOSUB 0\n",
+        )
+    );
 }
 
 #[test]
@@ -81,9 +87,18 @@ fn partial_renum_and_atomic_errors() {
     editor.insert(20, "END");
     let original = editor.source();
 
-    assert_eq!(editor.renum(5, 20, 10), Err("RENUM changes line order".into()));
-    assert_eq!(editor.renum(65530, 20, 10), Err("line number out of range".into()));
-    assert_eq!(editor.renum(100, 20, 0), Err("RENUM step must not be zero".into()));
+    assert_eq!(
+        editor.renum(5, 20, 10),
+        Err("RENUM changes line order".into())
+    );
+    assert_eq!(
+        editor.renum(65530, 20, 10),
+        Err("line number out of range".into())
+    );
+    assert_eq!(
+        editor.renum(100, 20, 0),
+        Err("RENUM step must not be zero".into())
+    );
     assert_eq!(editor.source(), original);
 
     editor.renum(100, 20, 10).unwrap();
@@ -91,7 +106,10 @@ fn partial_renum_and_atomic_errors() {
 
     editor.insert(10, "GOTO 999");
     let before = editor.source();
-    assert_eq!(editor.renum(1000, 0, 10), Err("line 10: undefined line 999".into()));
+    assert_eq!(
+        editor.renum(1000, 0, 10),
+        Err("line 10: undefined line 999".into())
+    );
     assert_eq!(editor.source(), before);
 }
 
@@ -99,11 +117,14 @@ fn partial_renum_and_atomic_errors() {
 fn repl_editing_and_unknown_command() {
     let output = transcript("20 PRINT 2\n10 PRINT 1\nLIST\nDELETE 10\nLIST\nUNKNOWN\nQUIT\n");
 
-    assert_eq!(output, concat!(
-        "Ok\nOk\nOk\n10 PRINT 1\n20 PRINT 2\n",
-        "Ok\nOk\n20 PRINT 2\n",
-        "Ok\nError: unknown command\nOk\n",
-    ));
+    assert_eq!(
+        output,
+        concat!(
+            "Ok\nOk\nOk\n10 PRINT 1\n20 PRINT 2\n",
+            "Ok\nOk\n20 PRINT 2\n",
+            "Ok\nError: unknown command\nOk\n",
+        )
+    );
 }
 
 #[test]
@@ -119,7 +140,11 @@ fn repl_runs_numbered_program_and_resumes_after_stop() {
     assert!(output.contains("BEFORE"), "{output}");
     assert!(output.contains("Break in 20"), "{output}");
     assert!(output.contains("AFTER"), "{output}");
-    assert_eq!(output.matches("Error: Can't continue").count(), 1, "{output}");
+    assert_eq!(
+        output.matches("Error: Can't continue").count(),
+        1,
+        "{output}"
+    );
     assert_eq!(output.matches("Error:").count(), 1, "{output}");
 }
 

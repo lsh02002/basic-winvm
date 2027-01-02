@@ -1,5 +1,5 @@
 // File I/O statement compilation.
-use super::{Compiler, Op, Token, BasicType};
+use super::{BasicType, Compiler, Op, Token};
 
 impl Compiler {
     pub(super) fn open_statement(&mut self) -> Result<(), String> {

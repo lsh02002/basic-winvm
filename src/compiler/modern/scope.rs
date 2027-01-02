@@ -1,4 +1,4 @@
-use super::{ Compiler, Binding, BasicType, LOCAL_SLOT, key, check_name };
+use super::{check_name, key, BasicType, Binding, Compiler, LOCAL_SLOT};
 
 impl Compiler {
     pub(in crate::compiler) fn modern_binding(&self, name: &str) -> Option<Binding> {
@@ -22,7 +22,7 @@ impl Compiler {
     pub(super) fn checked_binding(&self, name: &str) -> Result<Binding, String> {
         let binding = self
             .modern_binding(name)
-            .ok_or_else(|| { format!("Undefined variable {name}") })?;
+            .ok_or_else(|| format!("Undefined variable {name}"))?;
 
         if BasicType::from_name(name).is_some_and(|kind| kind != binding.kind) {
             return Err(format!("Type suffix mismatch: {name}"));
@@ -47,15 +47,16 @@ impl Compiler {
             Ok(LOCAL_SLOT | slot)
         } else {
             // 모듈 수준 변수
-            let slot = u32
-                ::try_from(self.chunk.globals.len())
-                .map_err(|_| "Too many module slots")?;
+            let slot =
+                u32::try_from(self.chunk.globals.len()).map_err(|_| "Too many module slots")?;
 
             if slot >= LOCAL_SLOT {
                 return Err("Too many module slots".into());
             }
 
-            self.chunk.globals.push(format!("@{slot}:{}{}", key(name), kind.suffix()));
+            self.chunk
+                .globals
+                .push(format!("@{slot}:{}{}", key(name), kind.suffix()));
 
             self.chunk.global_types.push(kind);
 
@@ -113,6 +114,12 @@ impl Compiler {
     }
 
     pub(super) fn insert_binding(&mut self, name: &str, binding: Binding) {
-        self.modern.as_mut().unwrap().scopes.last_mut().unwrap().insert(key(name), binding);
+        self.modern
+            .as_mut()
+            .unwrap()
+            .scopes
+            .last_mut()
+            .unwrap()
+            .insert(key(name), binding);
     }
 }

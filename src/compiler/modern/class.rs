@@ -1,4 +1,4 @@
-use super::{ Compiler, Token, Op, BasicType };
+use super::{BasicType, Compiler, Op, Token};
 use crate::compiler::modern::PendingClass;
 
 impl Compiler {
@@ -10,10 +10,12 @@ impl Compiler {
         }
         let symbol = self.modern_symbol(&name);
 
-        let id = self.chunk.records
+        let id = self
+            .chunk
+            .records
             .iter()
             .position(|r| r.name == symbol)
-            .ok_or_else(|| { format!("Unknown class {symbol}") })?;
+            .ok_or_else(|| format!("Unknown class {symbol}"))?;
 
         let id = u32::try_from(id).map_err(|_| "Too many classes")?;
 
@@ -102,7 +104,13 @@ impl Compiler {
         let id = self.finish_record(record, true)?;
 
         self.chunk.class_ids.push(id);
-        self.modern.as_mut().unwrap().class.as_mut().unwrap().type_id = Some(id);
+        self.modern
+            .as_mut()
+            .unwrap()
+            .class
+            .as_mut()
+            .unwrap()
+            .type_id = Some(id);
 
         Ok(())
     }
@@ -127,10 +135,12 @@ impl Compiler {
         let method = self.record_identifier()?;
         let class = self.chunk.records.get(id as usize).ok_or("Invalid class")?;
         let symbol = format!("{}.{}", class.name, method);
-        let signature = self.modern
+        let signature = self
+            .modern
             .as_ref()
             .unwrap()
-            .procedures.get(&symbol)
+            .procedures
+            .get(&symbol)
             .ok_or_else(|| format!("Unknown method {symbol}"))?;
 
         if !self.chunk.method_slots.contains(&signature.slot) {

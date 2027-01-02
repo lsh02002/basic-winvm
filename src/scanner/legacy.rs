@@ -1,4 +1,4 @@
-use super::{ scan, Token };
+use super::{scan, Token};
 
 pub fn scan_legacy(source: &str) -> Result<Vec<Token>, String> {
     let mut tokens = scan(source)?;

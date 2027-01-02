@@ -1,5 +1,5 @@
 // Statement dispatch and source statement metadata.
-use super::{ Compiler, Op, Token, BasicType, StatementSpan };
+use super::{BasicType, Compiler, Op, StatementSpan, Token};
 
 impl Compiler {
     pub(super) fn statement_list(&mut self) -> Result<(), String> {
@@ -44,26 +44,8 @@ impl Compiler {
                 Goto | Gosub | On | Resume => {
                     return Err("Use structured control flow or CALL".into());
                 }
-                | If
-                | Else
-                | For
-                | Next
-                | While
-                | Wend
-                | Block
-                | Sub
-                | Function
-                | End
-                | Type
-                | Struct
-                | Class
-                | Property
-                | Event
-                | Try
-                | Catch
-                | Finally
-                | Module
-                | Import => {
+                If | Else | For | Next | While | Wend | Block | Sub | Function | End | Type
+                | Struct | Class | Property | Event | Try | Catch | Finally | Module | Import => {
                     return Err("Structural statements must start on their own line".into());
                 }
                 Def if self.peek() != &Seg => {
@@ -83,13 +65,12 @@ impl Compiler {
             Eof => {
                 return Ok(());
             }
-            Let =>
-                match self.advance() {
-                    Ident(name) => self.assignment(name)?,
-                    other => {
-                        return Err(format!("expected variable after LET, got {other:?}"));
-                    }
+            Let => match self.advance() {
+                Ident(name) => self.assignment(name)?,
+                other => {
+                    return Err(format!("expected variable after LET, got {other:?}"));
                 }
+            },
             Ident(name) if self.modern.is_some() && name == "AWAIT" => {
                 self.expression(12)?;
                 self.emit(Op::AwaitTask);
@@ -128,17 +109,17 @@ impl Compiler {
 
                 self.emit(Op::GuiPoll);
             }
-            Ident(name) if
-                self.modern.is_some() &&
-                matches!(
-                    name.as_str(),
-                    "GUIADDCONTROL" |
-                        "GUISETTEXT" |
-                        "GUISETCHECKED" |
-                        "GUIADDITEM" |
-                        "GUISELECTITEM"
-                )
-            => {
+            Ident(name)
+                if self.modern.is_some()
+                    && matches!(
+                        name.as_str(),
+                        "GUIADDCONTROL"
+                            | "GUISETTEXT"
+                            | "GUISETCHECKED"
+                            | "GUIADDITEM"
+                            | "GUISELECTITEM"
+                    ) =>
+            {
                 let (opcode, argc) = match name.as_str() {
                     "GUIADDCONTROL" => (Op::GuiAddControl, 7),
                     "GUISETTEXT" => (Op::GuiSetText, 2),
@@ -163,13 +144,13 @@ impl Compiler {
             Ident(name) if self.modern.is_some() && name == "GUIREMOVEHANDLER" => {
                 self.modern_gui_handler(false)?;
             }
-            Ident(name) if
-                self.modern.is_some() &&
-                matches!(
-                    name.as_str(),
-                    "GUISETPROGRESS" | "GUIADDMENUITEM" | "GUISTARTTIMER" | "GUISTOPTIMER"
-                )
-            => {
+            Ident(name)
+                if self.modern.is_some()
+                    && matches!(
+                        name.as_str(),
+                        "GUISETPROGRESS" | "GUIADDMENUITEM" | "GUISTARTTIMER" | "GUISTOPTIMER"
+                    ) =>
+            {
                 let (opcode, argc) = match name.as_str() {
                     "GUISETPROGRESS" => (Op::GuiSetProgress, 2),
                     "GUIADDMENUITEM" => (Op::GuiAddMenuItem, 3),
@@ -187,20 +168,20 @@ impl Compiler {
                 self.expect(RParen)?;
                 self.emit(opcode);
             }
-            Ident(name) if
-                self.modern.is_some() &&
-                matches!(
-                    name.as_str(),
-                    "GUIGRIDADDCOLUMN" |
-                        "GUIGRIDADDROW" |
-                        "GUIGRIDSETCELL" |
-                        "GUIGRIDCLEAR" |
-                        "GUITREEADDNODE" |
-                        "GUITABADD" |
-                        "GUITABATTACH" |
-                        "GUITABSELECT"
-                )
-            => {
+            Ident(name)
+                if self.modern.is_some()
+                    && matches!(
+                        name.as_str(),
+                        "GUIGRIDADDCOLUMN"
+                            | "GUIGRIDADDROW"
+                            | "GUIGRIDSETCELL"
+                            | "GUIGRIDCLEAR"
+                            | "GUITREEADDNODE"
+                            | "GUITABADD"
+                            | "GUITABATTACH"
+                            | "GUITABSELECT"
+                    ) =>
+            {
                 let (opcode, argc) = match name.as_str() {
                     "GUIGRIDADDCOLUMN" => (Op::GuiGridAddColumn, 3),
                     "GUIGRIDADDROW" => (Op::GuiGridAddRow, 2),
@@ -222,12 +203,18 @@ impl Compiler {
                 self.expect(RParen)?;
                 self.emit(opcode);
             }
-            Ident(name) if
-                self.modern.is_some() &&
-                super::database::statement_spec(&name).is_some()
-            => {
+            Ident(name)
+                if self.modern.is_some() && super::database::statement_spec(&name).is_some() =>
+            {
                 let call = super::database::statement_spec(&name).unwrap();
                 self.compile_db_call(call)?;
+            }
+            Ident(name)
+                if self.modern.is_some()
+                    && super::multi_window::statement_spec(&name).is_some() =>
+            {
+                let spec = super::multi_window::statement_spec(&name).unwrap();
+                self.compile_window_call(spec)?;
             }
             Ident(name) => self.assignment(name)?,
             Print => self.print_statement()?,
@@ -442,7 +429,10 @@ impl Compiler {
             }
         }
         if !self.at_statement_end() {
-            return Err(format!("expected statement separator, got {:?}", self.peek()));
+            return Err(format!(
+                "expected statement separator, got {:?}",
+                self.peek()
+            ));
         }
 
         Ok(())
@@ -457,10 +447,7 @@ impl Compiler {
 
         // DATA처럼 바이트코드가 없는 문장은 제외
         if end > start {
-            self.chunk.statements.push(StatementSpan {
-                start,
-                end,
-            });
+            self.chunk.statements.push(StatementSpan { start, end });
         }
 
         Ok(())

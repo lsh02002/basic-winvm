@@ -1,5 +1,5 @@
 // Jumps, loops, GOSUB and VM control status.
-use super::{ Vm, VmStatus, Op, Value, KeyMode, ReturnFrame, bool_num };
+use super::{bool_num, KeyMode, Op, ReturnFrame, Value, Vm, VmStatus};
 
 impl Vm {
     pub(super) fn execute_control_flow(&mut self, opcode: Op) -> Result<VmStatus, String> {
@@ -59,15 +59,21 @@ impl Vm {
                 }
 
                 let index = value as usize;
-                let (_, targets) = self.chunk.on_tables.get(table).ok_or("invalid ON jump table")?;
+                let (_, targets) = self
+                    .chunk
+                    .on_tables
+                    .get(table)
+                    .ok_or("invalid ON jump table")?;
 
                 if index > 0 {
                     if let Some(&line) = targets.get(index - 1) {
                         // 실행 시점에 선택된 행번호의 주소 검색
-                        let target = self.chunk.line_addresses
+                        let target = self
+                            .chunk
+                            .line_addresses
                             .get(&line)
                             .copied()
-                            .ok_or_else(|| { format!("undefined target {line}") })?;
+                            .ok_or_else(|| format!("undefined target {line}"))?;
 
                         if op == OnGosub {
                             self.gosub(target as usize)?;

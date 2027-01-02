@@ -1,12 +1,12 @@
 // Console input and output, cursor, colors and printing.
-use super::{ Vm, VmStatus, Op, Value, BufRead, Write };
+use super::{BufRead, Op, Value, Vm, VmStatus, Write};
 
 impl Vm {
     pub(super) fn execute_console(
         &mut self,
         opcode: Op,
         input: &mut impl BufRead,
-        out: &mut impl Write
+        out: &mut impl Write,
     ) -> Result<VmStatus, String> {
         use Op::*;
         match opcode {
@@ -73,7 +73,11 @@ impl Vm {
                 let newline = (operand & 1) != 0;
                 let argc = operand >> 1;
 
-                let start = self.stack.len().checked_sub(argc).ok_or("stack underflow")?;
+                let start = self
+                    .stack
+                    .len()
+                    .checked_sub(argc)
+                    .ok_or("stack underflow")?;
                 let values = self.stack.split_off(start);
                 let pattern = match self.pop()? {
                     Value::Text(s) => s,
@@ -158,7 +162,12 @@ impl Vm {
             PrintString => {
                 let index = self.arg()?;
 
-                let value = self.chunk.strings.get(index).ok_or("invalid string index")?.clone();
+                let value = self
+                    .chunk
+                    .strings
+                    .get(index)
+                    .ok_or("invalid string index")?
+                    .clone();
 
                 self.write_text(out, &value)?;
                 self.write_text(out, "\n")?;
@@ -321,9 +330,17 @@ impl Vm {
                 }
 
                 // 스택이므로 배경색부터 pop
-                let bg = if (mask & 0b10) != 0 { Some(self.pop_color(7)?) } else { None };
+                let bg = if (mask & 0b10) != 0 {
+                    Some(self.pop_color(7)?)
+                } else {
+                    None
+                };
 
-                let fg = if (mask & 0b01) != 0 { Some(self.pop_color(31)?) } else { None };
+                let fg = if (mask & 0b01) != 0 {
+                    Some(self.pop_color(31)?)
+                } else {
+                    None
+                };
 
                 // 인자가 없으면 기본 색상 복구
                 if mask == 0 {

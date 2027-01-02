@@ -1,22 +1,22 @@
-use super::{ Compiler, Op, Token, Chunk, BasicType, UserFunction, StatementSpan };
+use super::{BasicType, Chunk, Compiler, Op, StatementSpan, Token, UserFunction};
 
+use crate::chunk::{RecordField, RecordType};
 use crate::scanner::scan;
-use std::collections::{ HashMap, HashSet };
-use crate::chunk::{ RecordType, RecordField };
+use std::collections::{HashMap, HashSet};
 
-mod scope;
-mod declaration;
-mod control_flow;
-mod procedure;
-mod record;
-mod namespace;
 mod class;
-mod property;
+mod closure;
+mod collection;
+mod control_flow;
+mod declaration;
 mod event;
 mod exception;
-mod collection;
-mod closure;
 mod gui_event;
+mod namespace;
+mod procedure;
+mod property;
+mod record;
+mod scope;
 
 // 컴파일러 내부에서 지역 변수 슬롯을 구분하는 플래그
 pub(super) const LOCAL_SLOT: u32 = 0x8000_0000;
@@ -137,60 +137,62 @@ fn key(name: &str) -> String {
 }
 
 fn check_name(name: &str) -> Result<(), String> {
-    if
-        crate::compiler::database::is_reserved(name) ||
-        matches!(
+    if crate::compiler::database::is_reserved(name)
+        || crate::compiler::multi_window::is_reserved(name)
+        || matches!(
             name,
-            "LIST" |
-                "DICTIONARY" |
-                "CLOSURE" |
-                "LAMBDA" |
-                "ASYNC" |
-                "AWAIT" |
-                "TASK" |
-                "DELAY" |
-                "GUIOPEN" |
-                "GUIRUN" |
-                "GUICLOSE" |
-                "GUIPOLL" |
-                "GUIISOPEN" |
-                "GUIADDCONTROL" |
-                "GUISETTEXT" |
-                "GUIGETTEXT" |
-                "GUISETCHECKED" |
-                "GUIISCHECKED" |
-                "GUIADDITEM" |
-                "GUISELECTITEM" |
-                "GUISELECTEDINDEX" |
-                "GUIADDHANDLER" |
-                "GUIREMOVEHANDLER" |
-                "GUISETPROGRESS" |
-                "GUIGETPROGRESS" |
-                "GUIADDMENUITEM" |
-                "GUISTARTTIMER" |
-                "GUISTOPTIMER" |
-                "GUIMESSAGEBOX" |
-                "GUIOPENFILEDIALOG" |
-                "GUISAVEFILEDIALOG" |
-                "GUIGRIDADDCOLUMN" |
-                "GUIGRIDADDROW" |
-                "GUIGRIDSETCELL" |
-                "GUIGRIDGETCELL" |
-                "GUIGRIDSELECTEDROW" |
-                "GUIGRIDROWCOUNT" |
-                "GUIGRIDCLEAR" |
-                "GUITREEADDNODE" |
-                "GUITREESELECTEDNODE" |
-                "GUITABADD" |
-                "GUITABATTACH" |
-                "GUITABSELECT" |
-                "GUITABSELECTEDINDEX"
-        ) ||
-        name.starts_with("FN") ||
-        crate::builtins::lookup(name).is_some() ||
-        crate::string_functions::lookup(name).is_some() ||
-        crate::builtins::lookup(&key(name)).is_some() ||
-        crate::string_functions::FUNCTIONS.iter().any(|f| key(f.0) == key(name))
+            "LIST"
+                | "DICTIONARY"
+                | "CLOSURE"
+                | "LAMBDA"
+                | "ASYNC"
+                | "AWAIT"
+                | "TASK"
+                | "DELAY"
+                | "GUIOPEN"
+                | "GUIRUN"
+                | "GUICLOSE"
+                | "GUIPOLL"
+                | "GUIISOPEN"
+                | "GUIADDCONTROL"
+                | "GUISETTEXT"
+                | "GUIGETTEXT"
+                | "GUISETCHECKED"
+                | "GUIISCHECKED"
+                | "GUIADDITEM"
+                | "GUISELECTITEM"
+                | "GUISELECTEDINDEX"
+                | "GUIADDHANDLER"
+                | "GUIREMOVEHANDLER"
+                | "GUISETPROGRESS"
+                | "GUIGETPROGRESS"
+                | "GUIADDMENUITEM"
+                | "GUISTARTTIMER"
+                | "GUISTOPTIMER"
+                | "GUIMESSAGEBOX"
+                | "GUIOPENFILEDIALOG"
+                | "GUISAVEFILEDIALOG"
+                | "GUIGRIDADDCOLUMN"
+                | "GUIGRIDADDROW"
+                | "GUIGRIDSETCELL"
+                | "GUIGRIDGETCELL"
+                | "GUIGRIDSELECTEDROW"
+                | "GUIGRIDROWCOUNT"
+                | "GUIGRIDCLEAR"
+                | "GUITREEADDNODE"
+                | "GUITREESELECTEDNODE"
+                | "GUITABADD"
+                | "GUITABATTACH"
+                | "GUITABSELECT"
+                | "GUITABSELECTEDINDEX"
+        )
+        || name.starts_with("FN")
+        || crate::builtins::lookup(name).is_some()
+        || crate::string_functions::lookup(name).is_some()
+        || crate::builtins::lookup(&key(name)).is_some()
+        || crate::string_functions::FUNCTIONS
+            .iter()
+            .any(|f| key(f.0) == key(name))
     {
         return Err(format!("Reserved name {name}"));
     }
@@ -215,21 +217,19 @@ pub fn compile(source: &str) -> Result<Chunk, String> {
     for (index, raw) in source.lines().enumerate() {
         let line = u32::try_from(index + 1).map_err(|_| "Too many source lines")?;
 
-        let tokens = scan(raw.trim_start_matches('\u{feff}').trim()).map_err(|e|
-            format!("line {line}: {e}")
-        )?;
+        let tokens = scan(raw.trim_start_matches('\u{feff}').trim())
+            .map_err(|e| format!("line {line}: {e}"))?;
 
-        let mut tokens = property
-            ::lower_property_line(tokens, &mut property_body, class.is_some())
+        let mut tokens = property::lower_property_line(tokens, &mut property_body, class.is_some())
             .map_err(|e| format!("line {line}: {e}"))?;
 
         let is_async = matches!(tokens.first(), Some(Token::Ident(name)) if name == "ASYNC");
 
         if is_async {
             if class.is_some() || tokens.get(1) != Some(&Token::Function) {
-                return Err(
-                    format!("line {line}: ASYNC FUNCTION is supported only at module level")
-                );
+                return Err(format!(
+                    "line {line}: ASYNC FUNCTION is supported only at module level"
+                ));
             }
 
             tokens.remove(0);
@@ -263,12 +263,10 @@ pub fn compile(source: &str) -> Result<Chunk, String> {
                 }
             }
             [Token::Import, ..] => {
-                return Err(
-                    format!(
-                        "line {line}: use compile_file for IMPORT \
+                return Err(format!(
+                    "line {line}: use compile_file for IMPORT \
              at the start of a file"
-                    )
-                );
+                ));
             }
             [Token::Class, Token::Ident(name), Token::Eof] => {
                 if class.is_some() {
@@ -318,10 +316,13 @@ pub fn compile(source: &str) -> Result<Chunk, String> {
                 return Err("Too many procedures".into());
             }
 
-            let previous = c.modern.as_mut().unwrap().procedures.insert(name.clone(), Signature {
-                slot,
-                returns_value,
-            });
+            let previous = c.modern.as_mut().unwrap().procedures.insert(
+                name.clone(),
+                Signature {
+                    slot,
+                    returns_value,
+                },
+            );
 
             if previous.is_some() {
                 return Err(format!("Duplicate procedure {name}"));
@@ -386,7 +387,9 @@ pub fn compile(source: &str) -> Result<Chunk, String> {
 
     // 함수 호출 시 인자 개수 검사
     for &(slot, argc, line) in &m.calls {
-        let function = c.chunk.functions
+        let function = c
+            .chunk
+            .functions
             .iter()
             .find(|f| f.slot == slot)
             .ok_or("Undefined procedure")?;
@@ -396,7 +399,9 @@ pub fn compile(source: &str) -> Result<Chunk, String> {
             let expected = function.params.len().saturating_sub(hidden);
             let actual = (argc as usize).saturating_sub(hidden);
 
-            return Err(format!("line {line}: expected {expected} arguments, got {actual}"));
+            return Err(format!(
+                "line {line}: expected {expected} arguments, got {actual}"
+            ));
         }
     }
 

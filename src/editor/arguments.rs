@@ -14,7 +14,11 @@ pub(super) fn parse_range(args: &str) -> Result<(u32, u32), String> {
     let (start, end) = if let Some((a, b)) = args.split_once('-') {
         let start = if a.trim().is_empty() { 0 } else { parse(a)? };
 
-        let end = if b.trim().is_empty() { u32::MAX } else { parse(b)? };
+        let end = if b.trim().is_empty() {
+            u32::MAX
+        } else {
+            parse(b)?
+        };
 
         (start, end)
     } else {
@@ -40,7 +44,9 @@ pub(super) fn parse_renum_args(args: &str) -> Result<(u32, u32, u32), String> {
         match parts.get(index).map(|s| s.trim()) {
             None | Some("") => Ok(default),
 
-            Some(value) => value.parse::<u32>().map_err(|_| "invalid RENUM number".into()),
+            Some(value) => value
+                .parse::<u32>()
+                .map_err(|_| "invalid RENUM number".into()),
         }
     };
 

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::value::ClosureValue;
 
-use super::{ Op, Value, Vm, VmStatus };
+use super::{Op, Value, Vm, VmStatus};
 
 impl Vm {
     pub(super) fn execute_closure(&mut self, opcode: Op) -> Result<VmStatus, String> {
@@ -21,20 +21,18 @@ impl Vm {
                     return Err("Invalid closure definition".into());
                 }
 
-                let start = self.stack.len().checked_sub(count).ok_or("stack underflow")?;
+                let start = self
+                    .stack
+                    .len()
+                    .checked_sub(count)
+                    .ok_or("stack underflow")?;
 
                 let captures = self.stack.split_off(start);
 
-                self.stack.push(
-                    Value::Closure(
-                        Some(
-                            Arc::new(ClosureValue {
-                                slot,
-                                captures,
-                            })
-                        )
-                    )
-                );
+                self.stack.push(Value::Closure(Some(Arc::new(ClosureValue {
+                    slot,
+                    captures,
+                }))));
             }
 
             Op::CallClosure => {
@@ -46,7 +44,8 @@ impl Vm {
                     return Err("Too many closure arguments".into());
                 }
 
-                let start = self.stack
+                let start = self
+                    .stack
                     .len()
                     .checked_sub(argc + 1)
                     .ok_or("stack underflow")?;
@@ -59,7 +58,9 @@ impl Vm {
 
                 let closure = closure.ok_or("Closure variable not set")?;
 
-                let hidden = *self.chunk.closure_captures
+                let hidden = *self
+                    .chunk
+                    .closure_captures
                     .get(&closure.slot)
                     .ok_or("Invalid closure definition")?;
 
@@ -69,13 +70,16 @@ impl Vm {
 
                 let total = hidden + argc;
 
-                let definition = self.fn_defined
+                let definition = self
+                    .fn_defined
                     .get(closure.slot)
                     .copied()
                     .flatten()
                     .ok_or("Invalid closure definition")?;
 
-                let function = self.chunk.functions
+                let function = self
+                    .chunk
+                    .functions
                     .get(definition)
                     .ok_or("Invalid closure definition")?;
 

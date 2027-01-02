@@ -5,7 +5,7 @@ impl Compiler {
     pub(super) fn list_statement(&mut self) -> Result<(), String> {
         let (start, end) = match self.peek() {
             // LIST
-            Token::Eof | Token::Colon | Token::Else => { (0, u32::MAX) }
+            Token::Eof | Token::Colon | Token::Else => (0, u32::MAX),
 
             // LIST -100
             Token::Minus => {
@@ -122,7 +122,11 @@ impl Compiler {
                     self.expression(1)?;
                     self.expect(RParen)?;
 
-                    let op = if token == Tab { Op::PrintTab } else { Op::PrintSpc };
+                    let op = if token == Tab {
+                        Op::PrintTab
+                    } else {
+                        Op::PrintSpc
+                    };
 
                     self.emit(op);
                     true

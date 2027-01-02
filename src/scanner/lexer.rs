@@ -28,23 +28,24 @@ pub fn scan(source: &str) -> Result<Vec<Token>, String> {
             b'=' => Eq,
             b'^' => Caret,
             b'\\' => Backslash,
-            b'<' =>
-                match s.get(i) {
-                    Some(b'=') => {
-                        i += 1;
-                        Le
-                    }
-                    Some(b'>') => {
-                        i += 1;
-                        Ne
-                    }
-                    _ => Lt,
+            b'<' => match s.get(i) {
+                Some(b'=') => {
+                    i += 1;
+                    Le
                 }
-            b'>' => if s.get(i) == Some(&b'=') {
-                i += 1;
-                Ge
-            } else {
-                Gt
+                Some(b'>') => {
+                    i += 1;
+                    Ne
+                }
+                _ => Lt,
+            },
+            b'>' => {
+                if s.get(i) == Some(&b'=') {
+                    i += 1;
+                    Ge
+                } else {
+                    Gt
+                }
             }
             b',' => Comma,
             b';' => Semicolon,

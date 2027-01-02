@@ -1,19 +1,18 @@
-use super::{ native::GuiRuntime, controls::{ Control, ControlKind } };
+use super::{
+    controls::{Control, ControlKind},
+    native::GuiRuntime,
+};
 
-use std::{ collections::HashMap, mem::{ size_of, zeroed } };
+use std::{
+    collections::HashMap,
+    mem::{size_of, zeroed},
+};
 
 use windows_sys::Win32::UI::{
     Controls::*,
     WindowsAndMessaging::{
-        SendMessageW,
-        ShowWindow,
-        SetWindowPos,
-        HWND_TOP,
-        SW_SHOW,
-        SW_HIDE,
-        SWP_NOMOVE,
-        SWP_NOSIZE,
-        SWP_NOACTIVATE,
+        SendMessageW, SetWindowPos, ShowWindow, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+        SW_HIDE, SW_SHOW,
     },
 };
 
@@ -74,7 +73,7 @@ impl GuiRuntime {
         &mut self,
         id: u16,
         text: &str,
-        width: i32
+        width: i32,
     ) -> Result<(), String> {
         let control = self.typed_control(id, ControlKind::DataGrid)?;
 
@@ -96,7 +95,7 @@ impl GuiRuntime {
                 control.hwnd,
                 LVM_INSERTCOLUMNW,
                 index as usize,
-                &column as *const _ as isize
+                &column as *const _ as isize,
             )
         };
 
@@ -138,9 +137,8 @@ impl GuiRuntime {
         item.iSubItem = 0;
         item.pszText = text.as_mut_ptr();
 
-        let result = unsafe {
-            SendMessageW(control.hwnd, LVM_INSERTITEMW, 0, &item as *const _ as isize)
-        };
+        let result =
+            unsafe { SendMessageW(control.hwnd, LVM_INSERTITEMW, 0, &item as *const _ as isize) };
 
         if result < 0 {
             return Err("Cannot insert DataGrid row".into());
@@ -165,7 +163,7 @@ impl GuiRuntime {
         id: u16,
         row: i32,
         column: i32,
-        text: &str
+        text: &str,
     ) -> Result<(), String> {
         self.validate_cell(id, row, column)?;
 
@@ -179,7 +177,12 @@ impl GuiRuntime {
         item.pszText = text.as_mut_ptr();
 
         let result = unsafe {
-            SendMessageW(control.hwnd, LVM_SETITEMTEXTW, row as usize, &item as *const _ as isize)
+            SendMessageW(
+                control.hwnd,
+                LVM_SETITEMTEXTW,
+                row as usize,
+                &item as *const _ as isize,
+            )
         };
 
         if result == 0 {
@@ -193,16 +196,13 @@ impl GuiRuntime {
         &mut self,
         id: u16,
         row: i32,
-        column: i32
+        column: i32,
     ) -> Result<String, String> {
         self.validate_cell(id, row, column)?;
 
         let control = self.typed_control(id, ControlKind::DataGrid)?;
 
-        let mut buffer = vec![
-            0u16;
-            4096
-        ];
+        let mut buffer = vec![0u16; 4096];
 
         let mut item: LVITEMW = unsafe { zeroed() };
 
@@ -211,7 +211,12 @@ impl GuiRuntime {
         item.cchTextMax = buffer.len() as i32;
 
         let copied = unsafe {
-            SendMessageW(control.hwnd, LVM_GETITEMTEXTW, row as usize, &mut item as *mut _ as isize)
+            SendMessageW(
+                control.hwnd,
+                LVM_GETITEMTEXTW,
+                row as usize,
+                &mut item as *mut _ as isize,
+            )
         };
 
         if copied < 0 || (copied as usize) >= buffer.len() {
@@ -225,7 +230,12 @@ impl GuiRuntime {
         let control = self.typed_control(id, ControlKind::DataGrid)?;
 
         let row = unsafe {
-            SendMessageW(control.hwnd, LVM_GETNEXTITEM, usize::MAX, LVNI_SELECTED as isize)
+            SendMessageW(
+                control.hwnd,
+                LVM_GETNEXTITEM,
+                usize::MAX,
+                LVNI_SELECTED as isize,
+            )
         };
 
         Ok(row as i32)
@@ -246,7 +256,7 @@ impl GuiRuntime {
         id: u16,
         node_id: u16,
         parent_id: u16,
-        text: &str
+        text: &str,
     ) -> Result<(), String> {
         let control = self.typed_control(id, ControlKind::TreeView)?;
 
@@ -261,7 +271,11 @@ impl GuiRuntime {
         let parent = if parent_id == 0 {
             TVI_ROOT as isize
         } else {
-            self.advanced.nodes.get(&(id, parent_id)).copied().ok_or("Unknown parent node")?
+            self.advanced
+                .nodes
+                .get(&(id, parent_id))
+                .copied()
+                .ok_or("Unknown parent node")?
         };
 
         let mut text = wide(text)?;
@@ -278,7 +292,12 @@ impl GuiRuntime {
         insert.Anonymous.item = item;
 
         let node = unsafe {
-            SendMessageW(control.hwnd, TVM_INSERTITEMW, 0, &insert as *const _ as isize)
+            SendMessageW(
+                control.hwnd,
+                TVM_INSERTITEMW,
+                0,
+                &insert as *const _ as isize,
+            )
         };
 
         if node == 0 {
@@ -299,9 +318,8 @@ impl GuiRuntime {
     pub(crate) fn tree_selected_node(&mut self, id: u16) -> Result<i32, String> {
         let control = self.typed_control(id, ControlKind::TreeView)?;
 
-        let selected = unsafe {
-            SendMessageW(control.hwnd, TVM_GETNEXTITEM, TVGN_CARET as usize, 0)
-        };
+        let selected =
+            unsafe { SendMessageW(control.hwnd, TVM_GETNEXTITEM, TVGN_CARET as usize, 0) };
 
         if selected == 0 {
             return Ok(-1);
@@ -312,9 +330,8 @@ impl GuiRuntime {
         item.mask = TVIF_PARAM;
         item.hItem = selected as _;
 
-        let result = unsafe {
-            SendMessageW(control.hwnd, TVM_GETITEMW, 0, &mut item as *mut _ as isize)
-        };
+        let result =
+            unsafe { SendMessageW(control.hwnd, TVM_GETITEMW, 0, &mut item as *mut _ as isize) };
 
         if result == 0 {
             return Err("Cannot read TreeView node".into());
@@ -339,7 +356,12 @@ impl GuiRuntime {
         item.pszText = text.as_mut_ptr();
 
         let result = unsafe {
-            SendMessageW(control.hwnd, TCM_INSERTITEMW, count as usize, &item as *const _ as isize)
+            SendMessageW(
+                control.hwnd,
+                TCM_INSERTITEMW,
+                count as usize,
+                &item as *const _ as isize,
+            )
         };
 
         if result < 0 {
@@ -383,7 +405,7 @@ impl GuiRuntime {
         &mut self,
         tab_id: u16,
         index: i32,
-        control_id: u16
+        control_id: u16,
     ) -> Result<(), String> {
         self.validate_tab(tab_id, index)?;
 
@@ -401,7 +423,7 @@ impl GuiRuntime {
                 0,
                 0,
                 0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
             )
         };
 
@@ -428,12 +450,7 @@ impl GuiRuntime {
             unsafe {
                 ShowWindow(
                     control.hwnd,
-
-                    if page == selected {
-                        SW_SHOW
-                    } else {
-                        SW_HIDE
-                    }
+                    if page == selected { SW_SHOW } else { SW_HIDE },
                 );
             }
         }
@@ -447,7 +464,7 @@ impl GuiRuntime {
         &mut self,
         id: u16,
         columns: &[String],
-        rows: &[Vec<String>]
+        rows: &[Vec<String>],
     ) -> Result<(), String> {
         let control = self.typed_control(id, ControlKind::DataGrid)?;
 
@@ -481,9 +498,8 @@ impl GuiRuntime {
         let mut count = self.advanced.columns.get(&id).copied().unwrap_or(0);
 
         while count > 0 {
-            let result = unsafe {
-                SendMessageW(control.hwnd, LVM_DELETECOLUMN, (count - 1) as usize, 0)
-            };
+            let result =
+                unsafe { SendMessageW(control.hwnd, LVM_DELETECOLUMN, (count - 1) as usize, 0) };
 
             if result == 0 {
                 return Err("Cannot remove DataGrid column".into());
