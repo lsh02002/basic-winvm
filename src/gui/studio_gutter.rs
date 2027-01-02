@@ -1,13 +1,13 @@
-use super::{ controls::ControlKind, native::GuiRuntime, studio::select };
+use super::{controls::ControlKind, native::GuiRuntime, studio::select};
 
-use std::{ cell::RefCell, collections::HashSet, mem::zeroed, ptr::null };
+use std::{cell::RefCell, collections::HashSet, mem::zeroed, ptr::null};
 
 use windows_sys::Win32::{
-    Foundation::{ HWND, LPARAM, LRESULT, POINT, RECT, WPARAM },
+    Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
     Graphics::Gdi::*,
     UI::{
         Input::KeyboardAndMouse::SetFocus,
-        Shell::{ DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass },
+        Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
         WindowsAndMessaging::*,
     },
 };
@@ -57,7 +57,7 @@ unsafe extern "system" fn editor_proc(
     wp: WPARAM,
     lp: LPARAM,
     id: usize,
-    data: usize
+    data: usize,
 ) -> LRESULT {
     let gutter = data as HWND;
     if msg == WM_NCDESTROY {
@@ -75,26 +75,24 @@ unsafe extern "system" fn editor_proc(
 
     // Let RichEdit perform scrolling, edits and normal drawing first.
     let result = unsafe { DefSubclassProc(hwnd, msg, wp, lp) };
-    if
-        matches!(
-            msg,
-            WM_PAINT |
-                WM_SIZE |
-                WM_VSCROLL |
-                WM_MOUSEWHEEL |
-                WM_KEYDOWN |
-                WM_KEYUP |
-                WM_CHAR |
-                WM_SETTEXT |
-                WM_PASTE |
-                WM_CUT |
-                WM_UNDO |
-                EM_SCROLLCARET |
-                0x00b1 |
-                0x00c2
-        ) ||
-        msg == WM_USER + 55 ||
-        msg == WM_USER + 222
+    if matches!(
+        msg,
+        WM_PAINT
+            | WM_SIZE
+            | WM_VSCROLL
+            | WM_MOUSEWHEEL
+            | WM_KEYDOWN
+            | WM_KEYUP
+            | WM_CHAR
+            | WM_SETTEXT
+            | WM_PASTE
+            | WM_CUT
+            | WM_UNDO
+            | EM_SCROLLCARET
+            | 0x00b1
+            | 0x00c2
+    ) || msg == WM_USER + 55
+        || msg == WM_USER + 222
     {
         unsafe {
             if IsWindow(gutter) != 0 {
@@ -111,7 +109,7 @@ unsafe extern "system" fn gutter_proc(
     wp: WPARAM,
     lp: LPARAM,
     id: usize,
-    data: usize
+    data: usize,
 ) -> LRESULT {
     let editor = data as HWND;
     match msg {
@@ -129,7 +127,7 @@ unsafe extern "system" fn gutter_proc(
             if IsWindow(editor) != 0 {
                 RemoveWindowSubclass(editor, Some(editor_proc), SUBCLASS);
             }
-        }
+        },
         _ => {}
     }
     unsafe { DefSubclassProc(hwnd, msg, wp, lp) }
@@ -172,10 +170,8 @@ fn paint_gutter(hwnd: HWND, editor: HWND) {
             ClientToScreen(editor, &mut offset);
             ScreenToClient(hwnd, &mut offset);
 
-            let first = SendMessageW(editor, EM_GETFIRSTVISIBLELINE, 0, 0).clamp(
-                0,
-                (count(editor) - 1) as isize
-            ) as i32;
+            let first = SendMessageW(editor, EM_GETFIRSTVISIBLELINE, 0, 0)
+                .clamp(0, (count(editor) - 1) as isize) as i32;
             let end = count(editor).min(first.saturating_add(4096));
 
             for line in first..end {
@@ -184,10 +180,15 @@ fn paint_gutter(hwnd: HWND, editor: HWND) {
                     break;
                 }
                 // Msftedit (RichEdit 4.1+) uses POINT coordinates.
-                let mut p = POINT { x: i32::MIN, y: i32::MIN };
+                let mut p = POINT {
+                    x: i32::MIN,
+                    y: i32::MIN,
+                };
                 SendMessageW(editor, EM_POSFROMCHAR, &mut p as *mut _ as usize, cp);
                 let y = if p.y == i32::MIN {
-                    offset.y.saturating_add((line - first).saturating_mul(row_height))
+                    offset
+                        .y
+                        .saturating_add((line - first).saturating_mul(row_height))
                 } else {
                     offset.y.saturating_add(p.y)
                 };
@@ -198,7 +199,13 @@ fn paint_gutter(hwnd: HWND, editor: HWND) {
                     continue;
                 }
                 let text: Vec<u16> = (line + 1).to_string().encode_utf16().collect();
-                TextOutW(dc, (rect.right - 6).max(0), y, text.as_ptr(), text.len() as i32);
+                TextOutW(
+                    dc,
+                    (rect.right - 6).max(0),
+                    y,
+                    text.as_ptr(),
+                    text.len() as i32,
+                );
             }
             if !old_font.is_null() && (old_font as isize) != -1 {
                 SelectObject(dc, old_font);

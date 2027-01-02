@@ -2,6 +2,9 @@
 mod studio_gutter;
 
 #[cfg(windows)]
+mod studio_intellisense;
+
+#[cfg(windows)]
 mod studio_project;
 
 #[cfg(windows)]

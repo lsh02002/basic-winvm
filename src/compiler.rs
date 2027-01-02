@@ -1,3 +1,4 @@
+pub mod intellisense;
 mod modern;
 
 use crate::chunk::StatementSpan;

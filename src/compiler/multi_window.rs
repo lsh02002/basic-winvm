@@ -1,4 +1,4 @@
-use super::{ Compiler, Op, Token };
+use super::{Compiler, Op, Token};
 
 pub(super) fn statement_spec(name: &str) -> Option<(Op, usize)> {
     Some(match name {
@@ -68,6 +68,8 @@ pub(super) fn statement_spec(name: &str) -> Option<(Op, usize)> {
 
         "GUIEDITORGUTTER" => (Op::GuiEditorGutter, 2),
         "GUIEDITORGOTOLINE" => (Op::GuiEditorGotoLine, 2),
+        "GUIEDITORCOMPLETE" => (Op::GuiEditorComplete, 3),
+        "GUIEDITOROUTLINE" => (Op::GuiEditorOutline, 2),
 
         _ => {
             return None;
@@ -133,6 +135,7 @@ pub(super) fn expression_spec(name: &str) -> Option<(Op, usize)> {
 
         "STUDIOCHECKDIAGNOSTICS" => (Op::StudioCheckDiagnostics, 2),
         "GUIEDITORLINECOUNT" => (Op::GuiEditorLineCount, 1),
+        "GUIEDITORSUGGEST" => (Op::GuiEditorSuggest, 4),
 
         _ => {
             return None;

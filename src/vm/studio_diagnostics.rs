@@ -18,7 +18,11 @@ impl Vm {
             Op::StudioCheckDiagnostics => {
                 let list = self.pop()?;
                 let path = self.pop_text()?;
-                let Value::Collection { kind: BasicType::List, id: Some(id) } = list else {
+                let Value::Collection {
+                    kind: BasicType::List,
+                    id: Some(id),
+                } = list
+                else {
                     return Err("Expected diagnostic List".into());
                 };
                 if !matches!(self.collections.get(id), Some(Collection::List(_))) {
@@ -31,7 +35,12 @@ impl Vm {
                     Ok(_) => true,
                     Err(error) => {
                         rows.push(Value::Text("Error".into()));
-                        rows.push(Value::Text(error.file.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default()));
+                        rows.push(Value::Text(
+                            error
+                                .file
+                                .map(|p| p.to_string_lossy().into_owned())
+                                .unwrap_or_default(),
+                        ));
                         rows.push(Value::Number(error.line.unwrap_or(0) as f64));
                         // Limit UI message length, not CLI diagnostics.
                         let message = error.message.replace('\0', "\u{fffd}");
@@ -57,8 +66,10 @@ impl Vm {
                     }
                     Op::GuiEditorGotoLine => {
                         let line = self.pop_number()?;
-                        if !line.is_finite() || line.fract() != 0.0 ||
-                            !(1.0..=i32::MAX as f64).contains(&line) {
+                        if !line.is_finite()
+                            || line.fract() != 0.0
+                            || !(1.0..=i32::MAX as f64).contains(&line)
+                        {
                             return Err("Expected a positive line number".into());
                         }
                         let editor = control_id(self.pop_number()?)?;

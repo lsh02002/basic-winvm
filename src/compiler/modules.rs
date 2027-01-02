@@ -1,6 +1,10 @@
 use super::{compile, Chunk};
 use crate::scanner::{scan, Token};
-use std::{collections::HashSet, fmt, path::{Path, PathBuf}};
+use std::{
+    collections::HashSet,
+    fmt,
+    path::{Path, PathBuf},
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CompileDiagnostic {
@@ -11,11 +15,19 @@ pub struct CompileDiagnostic {
 
 impl CompileDiagnostic {
     fn at(file: &Path, line: Option<usize>, message: impl Into<String>) -> Self {
-        Self { file: Some(file.to_owned()), line, message: message.into() }
+        Self {
+            file: Some(file.to_owned()),
+            line,
+            message: message.into(),
+        }
     }
 
     fn global(message: impl Into<String>) -> Self {
-        Self { file: None, line: None, message: message.into() }
+        Self {
+            file: None,
+            line: None,
+            message: message.into(),
+        }
     }
 }
 
@@ -42,7 +54,8 @@ struct Loader {
 
 impl Loader {
     fn load(&mut self, path: &Path, imported: bool) -> Result<(), CompileDiagnostic> {
-        let path = path.canonicalize()
+        let path = path
+            .canonicalize()
             .map_err(|e| CompileDiagnostic::at(path, None, e.to_string()))?;
 
         if self.active.contains(&path) {
@@ -52,7 +65,11 @@ impl Loader {
             return Ok(());
         }
         if self.active.len() >= 64 {
-            return Err(CompileDiagnostic::at(&path, None, "IMPORT nesting limit exceeded"));
+            return Err(CompileDiagnostic::at(
+                &path,
+                None,
+                "IMPORT nesting limit exceeded",
+            ));
         }
 
         self.active.push(path.clone());
@@ -77,12 +94,17 @@ impl Loader {
                     let relative = Path::new(file);
                     if file.is_empty() || relative.is_absolute() || relative.has_root() {
                         return Err(CompileDiagnostic::at(
-                            &path, Some(line), "IMPORT needs a relative path",
+                            &path,
+                            Some(line),
+                            "IMPORT needs a relative path",
                         ));
                     }
-                    let dependency = path.parent().ok_or_else(||
-                        CompileDiagnostic::at(&path, Some(line), "missing parent directory")
-                    )?.join(relative);
+                    let dependency = path
+                        .parent()
+                        .ok_or_else(|| {
+                            CompileDiagnostic::at(&path, Some(line), "missing parent directory")
+                        })?
+                        .join(relative);
 
                     self.load(&dependency, true).map_err(|error| {
                         // I/O and circular import errors without a physical line
@@ -97,16 +119,22 @@ impl Loader {
                 }
                 [Token::Import, ..] => {
                     return Err(CompileDiagnostic::at(
-                        &path, Some(line), "IMPORT must precede code",
+                        &path,
+                        Some(line),
+                        "IMPORT must precede code",
                     ));
                 }
                 [Token::Eof] => body.push((line, raw)),
                 _ => {
-                    let is_module = matches!(tokens.as_slice(),
-                        [Token::Module, Token::Ident(_), Token::Eof]);
-                    let is_end = matches!(tokens.as_slice(),
-                        [Token::End, Token::Module, Token::Eof]);
-                    if !seen_code { starts_module = is_module; }
+                    let is_module = matches!(
+                        tokens.as_slice(),
+                        [Token::Module, Token::Ident(_), Token::Eof]
+                    );
+                    let is_end =
+                        matches!(tokens.as_slice(), [Token::End, Token::Module, Token::Eof]);
+                    if !seen_code {
+                        starts_module = is_module;
+                    }
                     seen_code = true;
                     ends_module = is_end;
                     module_count += is_module as usize;
@@ -117,8 +145,11 @@ impl Loader {
         }
 
         if imported && !(starts_module && ends_module && module_count == 1 && end_count == 1) {
-            return Err(CompileDiagnostic::at(&path, None,
-                "imported file must contain exactly one MODULE ... END MODULE"));
+            return Err(CompileDiagnostic::at(
+                &path,
+                None,
+                "imported file must contain exactly one MODULE ... END MODULE",
+            ));
         }
 
         for (line, raw) in body {
@@ -186,15 +217,23 @@ mod tests {
 
     #[test]
     fn actual_import_diagnostic_has_physical_line() {
-        let root = std::env::temp_dir().join(format!("bwvm-diag-{}-{}",
+        let root = std::env::temp_dir().join(format!(
+            "bwvm-diag-{}-{}",
             std::process::id(),
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
-                .unwrap().as_nanos()));
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
         std::fs::create_dir_all(&root).unwrap();
         let entry = root.join("main.bas");
         let dep = root.join("broken.bas");
         std::fs::write(&entry, "Import \"broken.bas\"\nPrint 1\n").unwrap();
-        std::fs::write(&dep, "Module Broken\nSub Bad()\nDim x As Integer =\nEnd Sub\nEnd Module\n").unwrap();
+        std::fs::write(
+            &dep,
+            "Module Broken\nSub Bad()\nDim x As Integer =\nEnd Sub\nEnd Module\n",
+        )
+        .unwrap();
         let canonical = dep.canonicalize().unwrap();
         let error = compile_file_diagnostic(&entry).err();
         std::fs::remove_dir_all(&root).unwrap();
@@ -205,10 +244,14 @@ mod tests {
 
     #[test]
     fn missing_import_points_to_import_statement() {
-        let root = std::env::temp_dir().join(format!("bwvm-missing-{}-{}",
+        let root = std::env::temp_dir().join(format!(
+            "bwvm-missing-{}-{}",
             std::process::id(),
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
-                .unwrap().as_nanos()));
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
         std::fs::create_dir_all(&root).unwrap();
         let entry = root.join("main.bas");
         std::fs::write(&entry, "Import \"missing.bas\"\n").unwrap();

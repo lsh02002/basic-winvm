@@ -38,10 +38,11 @@ mod multi_window;
 mod record;
 mod stack;
 mod studio;
+mod studio_diagnostics;
+mod studio_intellisense;
 mod studio_project;
 mod system;
 mod task;
-mod studio_diagnostics;
 
 #[cfg(windows)]
 mod gui_event;

@@ -404,4 +404,7 @@ define_opcodes! {
     GuiEditorGutter = 315 => false,
     GuiEditorGotoLine = 316 => false,
     GuiEditorLineCount = 317 => false,
+    GuiEditorSuggest = 318 => false,
+    GuiEditorComplete = 319 => false,
+    GuiEditorOutline = 320 => false,
 }

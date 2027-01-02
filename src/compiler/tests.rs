@@ -345,3 +345,21 @@ fn modern_form_designer_v2_compiles() {
 
     assert!(chunk.disassemble().is_ok());
 }
+
+#[test]
+fn intellisense_commands_compile() {
+    let source = r#"
+Dim sources As List = New List()
+Dim items As List = New List()
+Dim hint As String = GuiEditorSuggest(3, sources, items, True)
+GuiEditorOutline(3, items)
+GuiEditorComplete(3, "Print", "snapshot")
+"#;
+    assert!(compile(source).is_ok());
+}
+
+#[test]
+fn modern_form_designer_v6_compiles() {
+    let chunk = compile(include_str!("../../examples/modern/form_designer_v6.bas")).unwrap();
+    assert!(chunk.disassemble().is_ok());
+}
