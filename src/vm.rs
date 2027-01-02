@@ -22,6 +22,7 @@ mod console;
 mod container_gui;
 mod control_flow;
 mod database;
+mod debugger;
 mod designer_gui;
 mod errors;
 mod exception;
@@ -38,8 +39,10 @@ mod multi_window;
 mod record;
 mod stack;
 mod studio;
+mod studio_debugger;
 mod studio_diagnostics;
 mod studio_intellisense;
+pub use debugger::run_debug_target;
 mod studio_project;
 mod system;
 mod task;
@@ -147,6 +150,8 @@ struct EventDispatch {
 }
 
 pub struct Vm {
+    debugger: Option<debugger::Debugger>,
+    debug_client: Option<debugger::DebugClient>,
     chunk: Chunk,
     ip: usize,
     instruction_start: usize,
@@ -255,6 +260,8 @@ impl BasicArray {
 impl Vm {
     pub fn new(chunk: &Chunk) -> Self {
         Self {
+            debugger: None,
+            debug_client: None,
             chunk: chunk.clone(),
             ip: 0,
             instruction_start: 0,

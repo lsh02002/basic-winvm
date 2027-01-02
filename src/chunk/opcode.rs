@@ -407,4 +407,9 @@ define_opcodes! {
     GuiEditorSuggest = 318 => false,
     GuiEditorComplete = 319 => false,
     GuiEditorOutline = 320 => false,
+    StudioDebugStart = 321 => false,
+    StudioDebugCommand = 322 => false,
+    StudioDebugPoll = 323 => false,
+    StudioDebugStop = 324 => false,
+    GuiEditorCurrentLine = 325 => false,
 }

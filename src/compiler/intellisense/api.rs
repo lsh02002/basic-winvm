@@ -1,5 +1,22 @@
 // API names derived from the registered compiler specifications.
 pub(super) const API: &[(&str, &str, &str)] = &[
+    (
+        "StudioDebugStart",
+        "Debugger",
+        "StudioDebugStart(path, breakpoints)",
+    ),
+    (
+        "StudioDebugCommand",
+        "Debugger",
+        "StudioDebugCommand(command)",
+    ),
+    ("StudioDebugPoll", "Debugger", "StudioDebugPoll(results)"),
+    ("StudioDebugStop", "Debugger", "StudioDebugStop()"),
+    (
+        "GuiEditorCurrentLine",
+        "GUI API",
+        "GuiEditorCurrentLine(editor)",
+    ),
     ("DbAffectedRows", "Database", "DbAffectedRows()"),
     ("DbBegin", "Database", "DbBegin()"),
     ("DbClose", "Database", "DbClose()"),

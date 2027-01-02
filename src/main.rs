@@ -12,6 +12,19 @@ fn main() {
 }
 
 fn run() -> Result<(), String> {
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if args
+        .first()
+        .is_some_and(|arg| arg.as_os_str() == std::ffi::OsStr::new("--debug-session"))
+    {
+        if args.len() != 3 {
+            return Err("Invalid debug target arguments".into());
+        }
+        return basic_winvm::vm::run_debug_target(
+            std::path::Path::new(&args[2]),
+            std::path::Path::new(&args[1]),
+        );
+    }
     let mut legacy = false;
     let mut dump = false;
     let mut path = None;

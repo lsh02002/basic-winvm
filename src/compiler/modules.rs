@@ -182,7 +182,9 @@ impl Loader {
 pub fn compile_file_diagnostic(path: impl AsRef<Path>) -> Result<Chunk, CompileDiagnostic> {
     let mut loader = Loader::default();
     loader.load(path.as_ref(), false)?;
-    compile(&loader.source).map_err(|error| loader.diagnostic(error))
+    let mut chunk = compile(&loader.source).map_err(|error| loader.diagnostic(error))?;
+    chunk.debug_origins = loader.origins;
+    Ok(chunk)
 }
 
 // Compatibility with CLI and all previous code.

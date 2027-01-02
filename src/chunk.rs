@@ -56,4 +56,8 @@ pub struct Chunk {
     pub closure_captures: std::collections::HashMap<usize, usize>,
 
     pub async_slots: Vec<usize>,
+    // Debug metadata only; opcode encoding is unchanged.
+    pub debug_origins: Vec<(std::path::PathBuf, usize)>,
+    pub debug_local_names: std::collections::HashMap<usize, Vec<String>>,
+    pub debug_global_names: std::collections::HashMap<usize, String>,
 }

@@ -126,6 +126,14 @@ impl Compiler {
         self.chunk.function_names.push(format!("@lambda{slot}"));
 
         self.chunk.closure_captures.insert(slot, capture_count);
+        let mut debug_names = vec![String::new(); types.len()];
+        for (name, binding) in &scope {
+            let local = (binding.slot & !LOCAL_SLOT) as usize;
+            if let Some(dest) = debug_names.get_mut(local) {
+                *dest = name.clone();
+            }
+        }
+        self.chunk.debug_local_names.insert(slot, debug_names);
 
         // 일반 실행 흐름에서는 함수 본문 건너뛰기
         let skip = self.emit_arg(Op::Jump, 0);

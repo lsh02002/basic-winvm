@@ -43,6 +43,12 @@ impl Compiler {
             }
 
             locals.push(kind);
+            let function_slot = self.chunk.functions[active.definition].slot;
+            self.chunk
+                .debug_local_names
+                .entry(function_slot)
+                .or_default()
+                .push(name.to_owned());
 
             Ok(LOCAL_SLOT | slot)
         } else {
@@ -59,6 +65,14 @@ impl Compiler {
                 .push(format!("@{slot}:{}{}", key(name), kind.suffix()));
 
             self.chunk.global_types.push(kind);
+            let debug_name = if name.starts_with('@') {
+                name.to_owned()
+            } else {
+                self.modern_symbol(name)
+            };
+            self.chunk
+                .debug_global_names
+                .insert(slot as usize, debug_name);
 
             Ok(slot)
         }

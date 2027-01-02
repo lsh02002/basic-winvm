@@ -37,11 +37,13 @@ impl Compiler {
         self.modern.as_mut().unwrap().scopes.push(HashMap::new());
 
         let mut params = Vec::new();
+        let mut debug_names = Vec::new();
 
         if let Some(id) = receiver {
             let kind = BasicType::Object(id);
 
             params.push(kind);
+            debug_names.push("ME".to_owned());
 
             self.insert_binding(
                 "ME",
@@ -73,6 +75,7 @@ impl Compiler {
                 let slot = LOCAL_SLOT | (params.len() as u32);
 
                 params.push(kind);
+                debug_names.push(param.clone());
 
                 self.insert_binding(
                     &param,
@@ -109,6 +112,9 @@ impl Compiler {
 
         let entry = self.address()? as usize;
 
+        self.chunk
+            .debug_local_names
+            .insert(signature.slot, debug_names);
         self.chunk.functions.push(UserFunction {
             slot: signature.slot,
             entry,

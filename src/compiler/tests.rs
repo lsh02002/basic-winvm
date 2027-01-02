@@ -363,3 +363,22 @@ fn modern_form_designer_v6_compiles() {
     let chunk = compile(include_str!("../../examples/modern/form_designer_v6.bas")).unwrap();
     assert!(chunk.disassemble().is_ok());
 }
+
+#[test]
+fn studio_debugger_commands_compile() {
+    let source = r#"
+Dim breaks As List = New List()
+Dim rows As List = New List()
+StudioDebugStart("main.bas", breaks)
+StudioDebugCommand("continue")
+Dim changed As Boolean = StudioDebugPoll(rows)
+Dim lineNo As Double = GuiEditorCurrentLine(3)
+StudioDebugStop()
+"#;
+    assert!(compile(source).is_ok());
+}
+#[test]
+fn modern_form_designer_v7_compiles() {
+    let chunk = compile(include_str!("../../examples/modern/form_designer_v7.bas")).unwrap();
+    assert!(chunk.disassemble().is_ok());
+}

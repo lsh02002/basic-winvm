@@ -70,6 +70,9 @@ pub(super) fn statement_spec(name: &str) -> Option<(Op, usize)> {
         "GUIEDITORGOTOLINE" => (Op::GuiEditorGotoLine, 2),
         "GUIEDITORCOMPLETE" => (Op::GuiEditorComplete, 3),
         "GUIEDITOROUTLINE" => (Op::GuiEditorOutline, 2),
+        "STUDIODEBUGSTART" => (Op::StudioDebugStart, 2),
+        "STUDIODEBUGCOMMAND" => (Op::StudioDebugCommand, 1),
+        "STUDIODEBUGSTOP" => (Op::StudioDebugStop, 0),
 
         _ => {
             return None;
@@ -136,6 +139,8 @@ pub(super) fn expression_spec(name: &str) -> Option<(Op, usize)> {
         "STUDIOCHECKDIAGNOSTICS" => (Op::StudioCheckDiagnostics, 2),
         "GUIEDITORLINECOUNT" => (Op::GuiEditorLineCount, 1),
         "GUIEDITORSUGGEST" => (Op::GuiEditorSuggest, 4),
+        "STUDIODEBUGPOLL" => (Op::StudioDebugPoll, 1),
+        "GUIEDITORCURRENTLINE" => (Op::GuiEditorCurrentLine, 1),
 
         _ => {
             return None;

@@ -84,6 +84,9 @@ impl Vm {
         let call_site = self.instruction_start;
 
         loop {
+            if self.debugger.is_some() {
+                self.debug_before(call_site, true)?;
+            }
             // Windows 메시지 및 Layout 처리
             self.poll_gui_windows()?;
 

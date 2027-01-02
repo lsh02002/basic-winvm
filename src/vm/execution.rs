@@ -64,6 +64,9 @@ impl Vm {
                 }
             }
 
+            if self.debugger.is_some() && self.task_resume_error.is_none() {
+                self.debug_before(self.ip, false)?;
+            }
             let resumed_error = self.task_resume_error.take();
             let is_resumed_failure = resumed_error.is_some();
             let offset = resumed_error
@@ -575,6 +578,8 @@ impl Vm {
             GuiEditorSuggest | GuiEditorComplete | GuiEditorOutline => {
                 self.execute_studio_intellisense(opcode)
             }
+            StudioDebugStart | StudioDebugCommand | StudioDebugPoll | StudioDebugStop
+            | GuiEditorCurrentLine => self.execute_studio_debugger(opcode),
         }
     }
 }
