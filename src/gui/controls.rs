@@ -17,6 +17,10 @@ pub(super) enum ControlKind {
     CheckBox,
     ComboBox,
     ListBox,
+
+    RadioButton,
+    ProgressBar,
+    GroupBox,
 }
 
 impl ControlKind {
@@ -28,6 +32,9 @@ impl ControlKind {
             "CHECKBOX" => Ok(Self::CheckBox),
             "COMBOBOX" => Ok(Self::ComboBox),
             "LISTBOX" => Ok(Self::ListBox),
+            "RADIOBUTTON" => Ok(Self::RadioButton),
+            "PROGRESSBAR" => Ok(Self::ProgressBar),
+            "GROUPBOX" => Ok(Self::GroupBox),
 
             _ => Err(format!("Unknown control type: {name}")),
         }
@@ -91,6 +98,24 @@ impl GuiRuntime {
             ControlKind::ListBox => {
                 ("LISTBOX", base | WS_BORDER | WS_VSCROLL | (LBS_NOTIFY as u32))
             }
+
+            ControlKind::RadioButton => {
+                let first_radio = !self.controls
+                    .values()
+                    .any(|control| { control.kind == ControlKind::RadioButton });
+
+                let group_style = if first_radio { WS_GROUP | WS_TABSTOP } else { 0 };
+
+                ("BUTTON", base | (BS_AUTORADIOBUTTON as u32) | group_style)
+            }
+
+            ControlKind::ProgressBar => {
+                super::extended::init_progress()?;
+
+                ("msctls_progress32", base)
+            }
+
+            ControlKind::GroupBox => { ("BUTTON", base | (BS_GROUPBOX as u32)) }
         };
 
         let class = wide(class)?;
@@ -170,7 +195,9 @@ impl GuiRuntime {
             | ControlKind::Label
             | ControlKind::Button
             | ControlKind::TextBox
-            | ControlKind::CheckBox => {
+            | ControlKind::CheckBox
+            | ControlKind::RadioButton
+            | ControlKind::GroupBox => {
                 Ok(control)
             }
 
@@ -218,24 +245,41 @@ impl GuiRuntime {
     pub(crate) fn set_checked(&mut self, id: u16, checked: bool) -> Result<(), String> {
         let control = self.get_control(id)?;
 
-        if control.kind != ControlKind::CheckBox {
-            return Err("Control must be a CheckBox".into());
-        }
+        match control.kind {
+            ControlKind::CheckBox => {
+                unsafe {
+                    SendMessageW(control.hwnd, BM_SETCHECK, if checked { 1 } else { 0 }, 0);
+                }
+            }
 
-        unsafe {
-            SendMessageW(
-                control.hwnd,
-                BM_SETCHECK,
-
-                // BST_CHECKED / BST_UNCHECKED
+            ControlKind::RadioButton => {
                 if checked {
-                    1
+                    for (&other_id, other) in &self.controls {
+                        if other.kind == ControlKind::RadioButton {
+                            unsafe {
+                                SendMessageW(
+                                    other.hwnd,
+                                    BM_SETCHECK,
+                                    if other_id == id {
+                                        1
+                                    } else {
+                                        0
+                                    },
+                                    0
+                                );
+                            }
+                        }
+                    }
                 } else {
-                    0
-                },
+                    unsafe {
+                        SendMessageW(control.hwnd, BM_SETCHECK, 0, 0);
+                    }
+                }
+            }
 
-                0
-            );
+            _ => {
+                return Err("Control must be CheckBox or RadioButton".into());
+            }
         }
 
         Ok(())
@@ -244,8 +288,8 @@ impl GuiRuntime {
     pub(crate) fn is_checked(&mut self, id: u16) -> Result<bool, String> {
         let control = self.get_control(id)?;
 
-        if control.kind != ControlKind::CheckBox {
-            return Err("Control must be a CheckBox".into());
+        if !matches!(control.kind, ControlKind::CheckBox | ControlKind::RadioButton) {
+            return Err("Control must be CheckBox or RadioButton".into());
         }
 
         let state = unsafe { SendMessageW(control.hwnd, BM_GETCHECK, 0, 0) };

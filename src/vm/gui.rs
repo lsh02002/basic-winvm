@@ -76,6 +76,14 @@ impl Vm {
                 #[cfg(not(windows))]
                 return Err("GUI events require Windows".into());
             }
+            | GuiSetProgress
+            | GuiGetProgress
+            | GuiAddMenuItem
+            | GuiStartTimer
+            | GuiStopTimer
+            | GuiMessageBox => {
+                self.execute_gui_extended(opcode)?;
+            }
 
             _ => {
                 unreachable!("Invalid GUI opcode");
@@ -202,5 +210,69 @@ impl Vm {
     #[cfg(not(windows))]
     fn execute_gui_control(&mut self, _opcode: Op) -> Result<(), String> {
         Err("GUI controls require Windows".into())
+    }
+}
+
+impl Vm {
+    #[cfg(windows)]
+    fn execute_gui_extended(&mut self, opcode: Op) -> Result<(), String> {
+        use Op::*;
+
+        match opcode {
+            GuiSetProgress => {
+                let value = control_integer(self.pop_number()?, 0, 100)?;
+                let id = control_id(self.pop_number()?)?;
+
+                self.gui.set_progress(id, value)?;
+            }
+
+            GuiGetProgress => {
+                let id = control_id(self.pop_number()?)?;
+                let value = self.gui.get_progress(id)?;
+
+                self.stack.push(Value::Number(value as f64));
+            }
+
+            GuiAddMenuItem => {
+                let text = self.pop_text()?;
+                let group = self.pop_text()?;
+                let id = control_id(self.pop_number()?)?;
+
+                self.gui.add_menu_item(id, &group, &text)?;
+            }
+
+            GuiStartTimer => {
+                let interval = control_integer(self.pop_number()?, 10, 86_400_000)?;
+                let id = control_id(self.pop_number()?)?;
+
+                self.gui.start_timer(id, interval as u32)?;
+            }
+
+            GuiStopTimer => {
+                let id = control_id(self.pop_number()?)?;
+
+                self.gui.stop_timer(id)?;
+            }
+
+            GuiMessageBox => {
+                let mode = self.pop_text()?;
+                let text = self.pop_text()?;
+                let title = self.pop_text()?;
+                let result = self.gui.message_box(&title, &text, &mode)?;
+
+                self.stack.push(Value::Number(result as f64));
+            }
+
+            _ => {
+                unreachable!("Invalid extended GUI opcode");
+            }
+        }
+
+        Ok(())
+    }
+
+    #[cfg(not(windows))]
+    fn execute_gui_extended(&mut self, _opcode: Op) -> Result<(), String> {
+        Err("Extended GUI requires Windows".into())
     }
 }

@@ -192,4 +192,11 @@ define_opcodes! {
     GuiSelectedIndex = 161 => false,
     GuiAddHandler    = 162 => true,
     GuiRemoveHandler = 163 => true,
+
+    GuiSetProgress = 164 => false,
+    GuiGetProgress = 165 => false,
+    GuiAddMenuItem = 166 => false,
+    GuiStartTimer = 167 => false,
+    GuiStopTimer = 168 => false,
+    GuiMessageBox = 169 => false,
 }

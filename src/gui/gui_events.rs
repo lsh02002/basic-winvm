@@ -11,21 +11,20 @@ pub(crate) enum GuiEventKind {
     CheckedChanged,
     SelectionChanged,
     FormClosed,
+    MenuClick,
+    Tick,
 }
 
 impl GuiEventKind {
     pub(crate) fn parse(name: &str) -> Result<Self, String> {
         match name.to_ascii_uppercase().as_str() {
-            "CLICK" => { Ok(Self::Click) }
-
-            "TEXTCHANGED" => { Ok(Self::TextChanged) }
-
-            "CHECKEDCHANGED" => { Ok(Self::CheckedChanged) }
-
-            "SELECTIONCHANGED" => { Ok(Self::SelectionChanged) }
-
-            "FORMCLOSED" => { Ok(Self::FormClosed) }
-
+            "CLICK" => Ok(Self::Click),
+            "TEXTCHANGED" => Ok(Self::TextChanged),
+            "CHECKEDCHANGED" => Ok(Self::CheckedChanged),
+            "SELECTIONCHANGED" => Ok(Self::SelectionChanged),
+            "FORMCLOSED" => Ok(Self::FormClosed),
+            "MENUCLICK" => Ok(Self::MenuClick),
+            "TICK" => Ok(Self::Tick),
             _ => Err(format!("Unknown GUI event: {name}")),
         }
     }
@@ -37,6 +36,10 @@ enum RawEvent {
         notification: u16,
         child: HWND,
     },
+
+    Menu(u16),
+
+    Timer(u16),
 
     Closed,
 }
@@ -79,7 +82,7 @@ impl Drop for CaptureGuard {
 
 // Windows Window Procedure에서 호출
 pub(super) fn record_message(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) {
-    if message != WM_COMMAND && message != WM_DESTROY {
+    if message != WM_COMMAND && message != WM_DESTROY && message != WM_TIMER {
         return;
     }
 
@@ -102,7 +105,7 @@ pub(super) fn record_message(hwnd: HWND, message: u32, wparam: WPARAM, lparam: L
             return;
         };
 
-        // 창 종료 이벤트
+        // 창 종료
         if message == WM_DESTROY {
             state.pending.clear();
 
@@ -111,33 +114,42 @@ pub(super) fn record_message(hwnd: HWND, message: u32, wparam: WPARAM, lparam: L
             return;
         }
 
-        // 메뉴 명령 등은 제외
-        if lparam == 0 {
-            return;
-        }
-
-        // 초기화 및 프로그램에 의한
-        // 상태 변경 알림은 제외
         if !state.accepting_commands {
             return;
         }
 
-        let id = (wparam & 0xffff) as u16;
+        let raw = if message == WM_TIMER {
+            let Ok(id) = u16::try_from(wparam) else {
+                return;
+            };
 
-        let notification = ((wparam >> 16) & 0xffff) as u16;
+            RawEvent::Timer(id)
+        } else {
+            let id = (wparam & 0xffff) as u16;
 
-        let child = lparam as HWND;
+            let notification = ((wparam >> 16) & 0xffff) as u16;
 
-        // 이벤트 큐 크기 제한
+            if lparam == 0 {
+                // 일반 메뉴 명령만 처리
+                if notification != 0 {
+                    return;
+                }
+
+                RawEvent::Menu(id)
+            } else {
+                RawEvent::Command {
+                    id,
+                    notification,
+                    child: lparam as HWND,
+                }
+            }
+        };
+
         if state.pending.len() >= 1024 {
             state.pending.pop_front();
         }
 
-        state.pending.push_back(RawEvent::Command {
-            id,
-            notification,
-            child,
-        });
+        state.pending.push_back(raw);
     });
 }
 
@@ -169,6 +181,24 @@ impl GuiRuntime {
             };
         }
 
+        match event {
+            GuiEventKind::MenuClick => {
+                if self.extra.menu_ids.contains(&id) {
+                    return Ok(());
+                }
+
+                return Err("Unknown menu ID".into());
+            }
+            GuiEventKind::Tick => {
+                if self.extra.timers.contains(&id) {
+                    return Ok(());
+                }
+
+                return Err("Unknown timer ID".into());
+            }
+            _ => {}
+        }
+
         let control = self.get_control(id)?;
 
         let valid = matches!(
@@ -178,7 +208,8 @@ impl GuiRuntime {
                 (ControlKind::TextBox, GuiEventKind::TextChanged) |
                 (ControlKind::CheckBox, GuiEventKind::CheckedChanged) |
                 (ControlKind::ComboBox, GuiEventKind::SelectionChanged) |
-                (ControlKind::ListBox, GuiEventKind::SelectionChanged)
+                (ControlKind::ListBox, GuiEventKind::SelectionChanged) |
+                (ControlKind::RadioButton, GuiEventKind::CheckedChanged)
         );
 
         if !valid {
@@ -228,12 +259,28 @@ impl GuiRuntime {
                             GuiEventKind::SelectionChanged
                         }
 
+                        ControlKind::RadioButton if notification == (BN_CLICKED as u16) => {
+                            GuiEventKind::CheckedChanged
+                        }
+
                         _ => {
                             continue;
                         }
                     };
 
                     return Some((id, event));
+                }
+
+                RawEvent::Menu(id) => {
+                    if self.extra.menu_ids.contains(&id) {
+                        return Some((id, GuiEventKind::MenuClick));
+                    }
+                }
+
+                RawEvent::Timer(id) => {
+                    if self.extra.timers.contains(&id) {
+                        return Some((id, GuiEventKind::Tick));
+                    }
                 }
             }
         }

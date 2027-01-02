@@ -169,6 +169,12 @@ fn existing_opcode_ids_and_operands_are_stable() {
         (Op::GuiSelectedIndex, false), // 161
         (Op::GuiAddHandler, true), // 162
         (Op::GuiRemoveHandler, true), // 163
+        (Op::GuiSetProgress, false), // 164
+        (Op::GuiGetProgress, false), // 165
+        (Op::GuiAddMenuItem, false), // 166
+        (Op::GuiStartTimer, false), // 167
+        (Op::GuiStopTimer, false), // 168
+        (Op::GuiMessageBox, false), // 169
     ];
 
     for (id, &(op, has_operand)) in expected.iter().enumerate() {
@@ -180,7 +186,7 @@ fn existing_opcode_ids_and_operands_are_stable() {
 
 #[test]
 fn unknown_opcodes_are_rejected() {
-    for byte in 164u8..=255 {
+    for byte in 170u8..=255 {
         assert_eq!(Op::decode(byte), Err(format!("unknown opcode {byte}")));
     }
 }

@@ -162,7 +162,13 @@ fn check_name(name: &str) -> Result<(), String> {
                 "GUISELECTITEM" |
                 "GUISELECTEDINDEX" |
                 "GUIADDHANDLER" |
-                "GUIREMOVEHANDLER"
+                "GUIREMOVEHANDLER" |
+                "GUISETPROGRESS" |
+                "GUIGETPROGRESS" |
+                "GUIADDMENUITEM" |
+                "GUISTARTTIMER" |
+                "GUISTOPTIMER" |
+                "GUIMESSAGEBOX"
         ) ||
         name.starts_with("FN") ||
         crate::builtins::lookup(name).is_some() ||

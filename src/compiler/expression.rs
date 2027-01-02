@@ -46,6 +46,28 @@ impl Compiler {
                 self.expect(RParen)?;
                 self.emit(opcode);
             }
+            Ident(name) if
+                self.modern.is_some() &&
+                matches!(
+                    name.as_str(),
+                    "GUIGETPROGRESS" | "GUIMESSAGEBOX"
+                )
+            => {
+                let (opcode, argc) = match name.as_str() {
+                    "GUIGETPROGRESS" => (Op::GuiGetProgress, 1),
+                    "GUIMESSAGEBOX" => (Op::GuiMessageBox, 3),
+                    _ => unreachable!(),
+                };
+                self.expect(LParen)?;
+                for i in 0..argc {
+                    if i > 0 {
+                        self.expect(Comma)?;
+                    }
+                    self.expression(1)?;
+                }
+                self.expect(RParen)?;
+                self.emit(opcode);
+            }
             Ident(name) => {
                 let name = self.modern_qualified_name(name)?;
                 if self.modern.is_some() && self.peek() == &Token::Dot {

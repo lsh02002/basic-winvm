@@ -163,6 +163,30 @@ impl Compiler {
             Ident(name) if self.modern.is_some() && name == "GUIREMOVEHANDLER" => {
                 self.modern_gui_handler(false)?;
             }
+            Ident(name) if
+                self.modern.is_some() &&
+                matches!(
+                    name.as_str(),
+                    "GUISETPROGRESS" | "GUIADDMENUITEM" | "GUISTARTTIMER" | "GUISTOPTIMER"
+                )
+            => {
+                let (opcode, argc) = match name.as_str() {
+                    "GUISETPROGRESS" => (Op::GuiSetProgress, 2),
+                    "GUIADDMENUITEM" => (Op::GuiAddMenuItem, 3),
+                    "GUISTARTTIMER" => (Op::GuiStartTimer, 2),
+                    "GUISTOPTIMER" => (Op::GuiStopTimer, 1),
+                    _ => unreachable!(),
+                };
+                self.expect(LParen)?;
+                for i in 0..argc {
+                    if i > 0 {
+                        self.expect(Comma)?;
+                    }
+                    self.expression(1)?;
+                }
+                self.expect(RParen)?;
+                self.emit(opcode);
+            }
             Ident(name) => self.assignment(name)?,
             Print => self.print_statement()?,
             Goto => {

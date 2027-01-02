@@ -27,14 +27,13 @@ impl Vm {
 
     pub(super) fn execute_gui_handler(&mut self, opcode: Op) -> Result<(), String> {
         let slot = self.arg()?;
-
         let event_name = self.pop_text()?;
-
         let id = event_control_id(self.pop_number()?)?;
-
         let event = GuiEventKind::parse(&event_name)?;
 
-        self.gui.validate_gui_event(id, event)?;
+        if opcode == Op::GuiAddHandler {
+            self.gui.validate_gui_event(id, event)?;
+        }
 
         let function = self.chunk.functions
             .iter()

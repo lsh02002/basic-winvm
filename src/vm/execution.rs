@@ -395,6 +395,14 @@ impl Vm {
             | GuiRemoveHandler => {
                 self.execute_gui(opcode)
             }
+            | GuiSetProgress
+            | GuiGetProgress
+            | GuiAddMenuItem
+            | GuiStartTimer
+            | GuiStopTimer
+            | GuiMessageBox => {
+                self.execute_gui(opcode)
+            }
         }
     }
 }
