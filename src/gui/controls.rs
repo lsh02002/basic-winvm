@@ -21,6 +21,10 @@ pub(super) enum ControlKind {
     RadioButton,
     ProgressBar,
     GroupBox,
+
+    DataGrid,
+    TreeView,
+    TabControl,
 }
 
 impl ControlKind {
@@ -35,6 +39,9 @@ impl ControlKind {
             "RADIOBUTTON" => Ok(Self::RadioButton),
             "PROGRESSBAR" => Ok(Self::ProgressBar),
             "GROUPBOX" => Ok(Self::GroupBox),
+            "DATAGRID" => Ok(Self::DataGrid),
+            "TREEVIEW" => Ok(Self::TreeView),
+            "TABCONTROL" => Ok(Self::TabControl),
 
             _ => Err(format!("Unknown control type: {name}")),
         }
@@ -116,6 +123,38 @@ impl GuiRuntime {
             }
 
             ControlKind::GroupBox => { ("BUTTON", base | (BS_GROUPBOX as u32)) }
+
+            ControlKind::DataGrid => {
+                super::advanced::init_advanced()?;
+
+                (
+                    "SysListView32",
+                    base |
+                        WS_BORDER |
+                        WS_CLIPSIBLINGS |
+                        (windows_sys::Win32::UI::Controls::LVS_REPORT as u32) |
+                        (windows_sys::Win32::UI::Controls::LVS_SINGLESEL as u32),
+                )
+            }
+
+            ControlKind::TreeView => {
+                super::advanced::init_advanced()?;
+
+                (
+                    "SysTreeView32",
+                    base |
+                        WS_BORDER |
+                        (windows_sys::Win32::UI::Controls::TVS_HASLINES as u32) |
+                        (windows_sys::Win32::UI::Controls::TVS_HASBUTTONS as u32) |
+                        (windows_sys::Win32::UI::Controls::TVS_LINESATROOT as u32),
+                )
+            }
+
+            ControlKind::TabControl => {
+                super::advanced::init_advanced()?;
+
+                ("SysTabControl32", base | WS_CLIPSIBLINGS)
+            }
         };
 
         let class = wide(class)?;
@@ -150,6 +189,21 @@ impl GuiRuntime {
 
             if hwnd.is_null() {
                 return Err(os_error());
+            }
+
+            if kind == ControlKind::DataGrid {
+                use windows_sys::Win32::UI::Controls::{
+                    LVM_SETEXTENDEDLISTVIEWSTYLE,
+                    LVS_EX_FULLROWSELECT,
+                    LVS_EX_GRIDLINES,
+                };
+
+                SendMessageW(
+                    hwnd,
+                    LVM_SETEXTENDEDLISTVIEWSTYLE,
+                    0,
+                    (LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES) as isize
+                );
             }
 
             // Windows 기본 GUI 폰트 적용

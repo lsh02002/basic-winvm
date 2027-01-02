@@ -1,4 +1,10 @@
 #[cfg(windows)]
+mod advanced;
+
+#[cfg(windows)]
+mod file_dialog;
+
+#[cfg(windows)]
 mod extended;
 
 #[cfg(windows)]
@@ -31,6 +37,7 @@ mod native {
         pub(super) controls: std::collections::HashMap<u16, super::controls::Control>,
         pub(super) events: super::gui_events::EventQueue,
         pub(super) extra: super::extended::ExtraState,
+        pub(super) advanced: super::advanced::AdvancedState,
     }
 
     fn wide(text: &str) -> Vec<u16> {
@@ -142,6 +149,7 @@ mod native {
             self.hwnd = None;
             self.controls.clear();
             self.extra = Default::default();
+            self.advanced = Default::default();
 
             false
         }
@@ -158,6 +166,7 @@ mod native {
             self.hwnd = None;
             self.controls.clear();
             self.extra = Default::default();
+            self.advanced = Default::default();
 
             Ok(())
         }

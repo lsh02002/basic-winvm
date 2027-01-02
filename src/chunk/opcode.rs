@@ -199,4 +199,27 @@ define_opcodes! {
     GuiStartTimer = 167 => false,
     GuiStopTimer = 168 => false,
     GuiMessageBox = 169 => false,
+
+    // File Dialog
+    GuiOpenFileDialog = 170 => false,
+    GuiSaveFileDialog = 171 => false,
+
+    // DataGrid
+    GuiGridAddColumn   = 172 => false,
+    GuiGridAddRow      = 173 => false,
+    GuiGridSetCell     = 174 => false,
+    GuiGridGetCell     = 175 => false,
+    GuiGridSelectedRow = 176 => false,
+    GuiGridRowCount    = 177 => false,
+    GuiGridClear       = 178 => false,
+
+    // TreeView
+    GuiTreeAddNode      = 179 => false,
+    GuiTreeSelectedNode = 180 => false,
+
+    // TabControl
+    GuiTabAdd           = 181 => false,
+    GuiTabAttach        = 182 => false,
+    GuiTabSelect        = 183 => false,
+    GuiTabSelectedIndex = 184 => false,
 }

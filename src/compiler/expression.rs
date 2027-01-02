@@ -48,14 +48,44 @@ impl Compiler {
             }
             Ident(name) if
                 self.modern.is_some() &&
-                matches!(
-                    name.as_str(),
-                    "GUIGETPROGRESS" | "GUIMESSAGEBOX"
-                )
+                matches!(name.as_str(), "GUIGETPROGRESS" | "GUIMESSAGEBOX")
             => {
                 let (opcode, argc) = match name.as_str() {
                     "GUIGETPROGRESS" => (Op::GuiGetProgress, 1),
                     "GUIMESSAGEBOX" => (Op::GuiMessageBox, 3),
+                    _ => unreachable!(),
+                };
+                self.expect(LParen)?;
+                for i in 0..argc {
+                    if i > 0 {
+                        self.expect(Comma)?;
+                    }
+                    self.expression(1)?;
+                }
+                self.expect(RParen)?;
+                self.emit(opcode);
+            }
+            Ident(name) if
+                self.modern.is_some() &&
+                matches!(
+                    name.as_str(),
+                    "GUIOPENFILEDIALOG" |
+                        "GUISAVEFILEDIALOG" |
+                        "GUIGRIDGETCELL" |
+                        "GUIGRIDSELECTEDROW" |
+                        "GUIGRIDROWCOUNT" |
+                        "GUITREESELECTEDNODE" |
+                        "GUITABSELECTEDINDEX"
+                )
+            => {
+                let (opcode, argc) = match name.as_str() {
+                    "GUIOPENFILEDIALOG" => (Op::GuiOpenFileDialog, 2),
+                    "GUISAVEFILEDIALOG" => (Op::GuiSaveFileDialog, 2),
+                    "GUIGRIDGETCELL" => (Op::GuiGridGetCell, 3),
+                    "GUIGRIDSELECTEDROW" => (Op::GuiGridSelectedRow, 1),
+                    "GUIGRIDROWCOUNT" => (Op::GuiGridRowCount, 1),
+                    "GUITREESELECTEDNODE" => (Op::GuiTreeSelectedNode, 1),
+                    "GUITABSELECTEDINDEX" => (Op::GuiTabSelectedIndex, 1),
                     _ => unreachable!(),
                 };
                 self.expect(LParen)?;

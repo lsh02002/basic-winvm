@@ -84,7 +84,23 @@ impl Vm {
             | GuiMessageBox => {
                 self.execute_gui_extended(opcode)?;
             }
-
+            | GuiOpenFileDialog
+            | GuiSaveFileDialog
+            | GuiGridAddColumn
+            | GuiGridAddRow
+            | GuiGridSetCell
+            | GuiGridGetCell
+            | GuiGridSelectedRow
+            | GuiGridRowCount
+            | GuiGridClear
+            | GuiTreeAddNode
+            | GuiTreeSelectedNode
+            | GuiTabAdd
+            | GuiTabAttach
+            | GuiTabSelect
+            | GuiTabSelectedIndex => {
+                self.execute_gui_advanced(opcode)?;
+            }
             _ => {
                 unreachable!("Invalid GUI opcode");
             }
@@ -274,5 +290,131 @@ impl Vm {
     #[cfg(not(windows))]
     fn execute_gui_extended(&mut self, _opcode: Op) -> Result<(), String> {
         Err("Extended GUI requires Windows".into())
+    }
+}
+
+impl Vm {
+    #[cfg(windows)]
+    fn execute_gui_advanced(&mut self, opcode: Op) -> Result<(), String> {
+        use Op::*;
+
+        match opcode {
+            GuiOpenFileDialog | GuiSaveFileDialog => {
+                let pattern = self.pop_text()?;
+                let title = self.pop_text()?;
+                let path = self.gui.file_dialog(&title, &pattern, opcode == GuiSaveFileDialog)?;
+
+                self.stack.push(Value::Text(path));
+            }
+
+            GuiGridAddColumn => {
+                let width = control_integer(self.pop_number()?, 1, 8192)?;
+                let text = self.pop_text()?;
+                let id = control_id(self.pop_number()?)?;
+
+                self.gui.grid_add_column(id, &text, width)?;
+            }
+
+            GuiGridAddRow => {
+                let text = self.pop_text()?;
+                let id = control_id(self.pop_number()?)?;
+
+                self.gui.grid_add_row(id, &text)?;
+            }
+
+            GuiGridSetCell => {
+                let text = self.pop_text()?;
+                let column = control_integer(self.pop_number()?, 0, 127)?;
+                let row = control_integer(self.pop_number()?, 0, 32767)?;
+                let id = control_id(self.pop_number()?)?;
+
+                self.gui.grid_set_cell(id, row, column, &text)?;
+            }
+
+            GuiGridGetCell => {
+                let column = control_integer(self.pop_number()?, 0, 127)?;
+                let row = control_integer(self.pop_number()?, 0, 32767)?;
+                let id = control_id(self.pop_number()?)?;
+                let text = self.gui.grid_get_cell(id, row, column)?;
+
+                self.stack.push(Value::Text(text));
+            }
+
+            GuiGridSelectedRow => {
+                let id = control_id(self.pop_number()?)?;
+                let row = self.gui.grid_selected_row(id)?;
+
+                self.stack.push(Value::Number(row as f64));
+            }
+
+            GuiGridRowCount => {
+                let id = control_id(self.pop_number()?)?;
+                let count = self.gui.grid_row_count(id)?;
+
+                self.stack.push(Value::Number(count as f64));
+            }
+
+            GuiGridClear => {
+                let id = control_id(self.pop_number()?)?;
+
+                self.gui.grid_clear(id)?;
+            }
+
+            GuiTreeAddNode => {
+                let text = self.pop_text()?;
+                let parent_id = control_integer(self.pop_number()?, 0, 32767)? as u16;
+                let node_id = control_id(self.pop_number()?)?;
+                let id = control_id(self.pop_number()?)?;
+
+                self.gui.tree_add_node(id, node_id, parent_id, &text)?;
+            }
+
+            GuiTreeSelectedNode => {
+                let id = control_id(self.pop_number()?)?;
+                let node = self.gui.tree_selected_node(id)?;
+
+                self.stack.push(Value::Number(node as f64));
+            }
+
+            GuiTabAdd => {
+                let text = self.pop_text()?;
+                let id = control_id(self.pop_number()?)?;
+
+                self.gui.tab_add(id, &text)?;
+            }
+
+            GuiTabAttach => {
+                let control = control_id(self.pop_number()?)?;
+                let index = control_integer(self.pop_number()?, 0, 255)?;
+                let tab = control_id(self.pop_number()?)?;
+
+                self.gui.tab_attach(tab, index, control)?;
+            }
+
+            GuiTabSelect => {
+                let index = control_integer(self.pop_number()?, 0, 255)?;
+                let id = control_id(self.pop_number()?)?;
+
+                self.gui.tab_select(id, index)?;
+            }
+
+            GuiTabSelectedIndex => {
+                let id = control_id(self.pop_number()?)?;
+                let index = self.gui.tab_selected_index(id)?;
+
+                self.stack.push(Value::Number(index as f64));
+            }
+
+            _ => {
+                unreachable!("Invalid advanced GUI opcode");
+            }
+        }
+
+        Ok(())
+    }
+
+    #[cfg(not(windows))]
+    fn execute_gui_advanced(&mut self, _opcode: Op) -> Result<(), String> {
+        Err("Advanced GUI requires Windows".into())
     }
 }

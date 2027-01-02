@@ -383,6 +383,7 @@ impl Vm {
             | GuiClose
             | GuiPoll
             | GuiIsOpen
+            // Basic Components
             | GuiAddControl
             | GuiSetText
             | GuiGetText
@@ -391,16 +392,35 @@ impl Vm {
             | GuiAddItem
             | GuiSelectItem
             | GuiSelectedIndex
+            // GUI Events
             | GuiAddHandler
-            | GuiRemoveHandler => {
-                self.execute_gui(opcode)
-            }
+            | GuiRemoveHandler
+            // Extended GUI
             | GuiSetProgress
             | GuiGetProgress
             | GuiAddMenuItem
             | GuiStartTimer
             | GuiStopTimer
-            | GuiMessageBox => {
+            | GuiMessageBox
+            // File Dialog
+            | GuiOpenFileDialog
+            | GuiSaveFileDialog
+            // DataGrid
+            | GuiGridAddColumn
+            | GuiGridAddRow
+            | GuiGridSetCell
+            | GuiGridGetCell
+            | GuiGridSelectedRow
+            | GuiGridRowCount
+            | GuiGridClear
+            // TreeView
+            | GuiTreeAddNode
+            | GuiTreeSelectedNode
+            // TabControl
+            | GuiTabAdd
+            | GuiTabAttach
+            | GuiTabSelect
+            | GuiTabSelectedIndex => {
                 self.execute_gui(opcode)
             }
         }

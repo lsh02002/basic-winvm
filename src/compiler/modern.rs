@@ -168,7 +168,22 @@ fn check_name(name: &str) -> Result<(), String> {
                 "GUIADDMENUITEM" |
                 "GUISTARTTIMER" |
                 "GUISTOPTIMER" |
-                "GUIMESSAGEBOX"
+                "GUIMESSAGEBOX" |
+                "GUIOPENFILEDIALOG" |
+                "GUISAVEFILEDIALOG" |
+                "GUIGRIDADDCOLUMN" |
+                "GUIGRIDADDROW" |
+                "GUIGRIDSETCELL" |
+                "GUIGRIDGETCELL" |
+                "GUIGRIDSELECTEDROW" |
+                "GUIGRIDROWCOUNT" |
+                "GUIGRIDCLEAR" |
+                "GUITREEADDNODE" |
+                "GUITREESELECTEDNODE" |
+                "GUITABADD" |
+                "GUITABATTACH" |
+                "GUITABSELECT" |
+                "GUITABSELECTEDINDEX"
         ) ||
         name.starts_with("FN") ||
         crate::builtins::lookup(name).is_some() ||

@@ -2,7 +2,22 @@ use super::{ native::GuiRuntime, controls::ControlKind };
 
 use std::{ cell::RefCell, collections::{ HashMap, VecDeque }, rc::{ Rc, Weak } };
 
-use windows_sys::Win32::{ Foundation::{ HWND, LPARAM, WPARAM }, UI::WindowsAndMessaging::* };
+use windows_sys::Win32::{
+    Foundation::{ HWND, LPARAM, WPARAM },
+    UI::{
+        Controls::{
+            NMHDR,
+            NMLISTVIEW,
+            LVN_ITEMCHANGED,
+            LVIF_STATE,
+            LVIS_SELECTED,
+            TVN_SELCHANGEDW,
+            TVN_SELCHANGEDA,
+            TCN_SELCHANGE,
+        },
+        WindowsAndMessaging::*,
+    },
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum GuiEventKind {
@@ -42,6 +57,12 @@ enum RawEvent {
     Timer(u16),
 
     Closed,
+
+    Notify {
+        id: u16,
+        code: u32,
+        child: HWND,
+    },
 }
 
 #[derive(Default)]
@@ -82,7 +103,12 @@ impl Drop for CaptureGuard {
 
 // Windows Window Procedure에서 호출
 pub(super) fn record_message(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) {
-    if message != WM_COMMAND && message != WM_DESTROY && message != WM_TIMER {
+    if
+        message != WM_COMMAND &&
+        message != WM_DESTROY &&
+        message != WM_TIMER &&
+        message != WM_NOTIFY
+    {
         return;
     }
 
@@ -118,7 +144,41 @@ pub(super) fn record_message(hwnd: HWND, message: u32, wparam: WPARAM, lparam: L
             return;
         }
 
-        let raw = if message == WM_TIMER {
+        let raw = if message == WM_NOTIFY {
+            if lparam == 0 {
+                return;
+            }
+
+            let header = unsafe { &*(lparam as *const NMHDR) };
+
+            let Ok(id) = u16::try_from(header.idFrom) else {
+                return;
+            };
+
+            let code = header.code as u32;
+
+            // DataGrid에서는 실제 선택 상태 변경만 처리
+            if code == (LVN_ITEMCHANGED as u32) {
+                let notification = unsafe { &*(lparam as *const NMLISTVIEW) };
+
+                if (notification.uChanged & (LVIF_STATE as u32)) == 0 {
+                    return;
+                }
+
+                if
+                    ((notification.uOldState ^ notification.uNewState) & (LVIS_SELECTED as u32)) ==
+                    0
+                {
+                    return;
+                }
+            }
+
+            RawEvent::Notify {
+                id,
+                code,
+                child: header.hwndFrom,
+            }
+        } else if message == WM_TIMER {
             let Ok(id) = u16::try_from(wparam) else {
                 return;
             };
@@ -209,7 +269,10 @@ impl GuiRuntime {
                 (ControlKind::CheckBox, GuiEventKind::CheckedChanged) |
                 (ControlKind::ComboBox, GuiEventKind::SelectionChanged) |
                 (ControlKind::ListBox, GuiEventKind::SelectionChanged) |
-                (ControlKind::RadioButton, GuiEventKind::CheckedChanged)
+                (ControlKind::RadioButton, GuiEventKind::CheckedChanged) |
+                (ControlKind::DataGrid, GuiEventKind::SelectionChanged) |
+                (ControlKind::TreeView, GuiEventKind::SelectionChanged) |
+                (ControlKind::TabControl, GuiEventKind::SelectionChanged)
         );
 
         if !valid {
@@ -281,6 +344,37 @@ impl GuiRuntime {
                     if self.extra.timers.contains(&id) {
                         return Some((id, GuiEventKind::Tick));
                     }
+                }
+                RawEvent::Notify { id, code, child } => {
+                    let Some(control) = self.controls.get(&id).copied() else {
+                        continue;
+                    };
+
+                    if control.hwnd != child {
+                        continue;
+                    }
+
+                    let valid = match control.kind {
+                        ControlKind::DataGrid => code == (LVN_ITEMCHANGED as u32),
+
+                        ControlKind::TreeView =>
+                            code == (TVN_SELCHANGEDW as u32) || code == (TVN_SELCHANGEDA as u32),
+
+                        ControlKind::TabControl => code == (TCN_SELCHANGE as u32),
+
+                        _ => false,
+                    };
+
+                    if !valid {
+                        continue;
+                    }
+
+                    if control.kind == ControlKind::TabControl {
+                        // 해당 탭에 연결된 컴포넌트 표시
+                        let _ = self.refresh_tab(id);
+                    }
+
+                    return Some((id, GuiEventKind::SelectionChanged));
                 }
             }
         }

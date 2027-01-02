@@ -187,6 +187,41 @@ impl Compiler {
                 self.expect(RParen)?;
                 self.emit(opcode);
             }
+            Ident(name) if
+                self.modern.is_some() &&
+                matches!(
+                    name.as_str(),
+                    "GUIGRIDADDCOLUMN" |
+                        "GUIGRIDADDROW" |
+                        "GUIGRIDSETCELL" |
+                        "GUIGRIDCLEAR" |
+                        "GUITREEADDNODE" |
+                        "GUITABADD" |
+                        "GUITABATTACH" |
+                        "GUITABSELECT"
+                )
+            => {
+                let (opcode, argc) = match name.as_str() {
+                    "GUIGRIDADDCOLUMN" => (Op::GuiGridAddColumn, 3),
+                    "GUIGRIDADDROW" => (Op::GuiGridAddRow, 2),
+                    "GUIGRIDSETCELL" => (Op::GuiGridSetCell, 4),
+                    "GUIGRIDCLEAR" => (Op::GuiGridClear, 1),
+                    "GUITREEADDNODE" => (Op::GuiTreeAddNode, 4),
+                    "GUITABADD" => (Op::GuiTabAdd, 2),
+                    "GUITABATTACH" => (Op::GuiTabAttach, 3),
+                    "GUITABSELECT" => (Op::GuiTabSelect, 2),
+                    _ => unreachable!(),
+                };
+                self.expect(LParen)?;
+                for i in 0..argc {
+                    if i > 0 {
+                        self.expect(Comma)?;
+                    }
+                    self.expression(1)?;
+                }
+                self.expect(RParen)?;
+                self.emit(opcode);
+            }
             Ident(name) => self.assignment(name)?,
             Print => self.print_statement()?,
             Goto => {
