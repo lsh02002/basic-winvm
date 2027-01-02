@@ -34,6 +34,9 @@ mod closure;
 mod task;
 mod gui;
 
+#[cfg(windows)]
+mod gui_event;
+
 const MEMORY_SIZE: usize = 1024 * 1024;
 const DEFAULT_SEGMENT: u16 = 0x1000;
 
@@ -169,6 +172,8 @@ pub struct Vm {
     active_task: usize,
     task_resume_error: Option<(usize, String)>,
     gui: crate::gui::GuiRuntime,
+    #[cfg(windows)]
+    gui_handlers: std::collections::HashMap<(u16, crate::gui::GuiEventKind), Vec<usize>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -266,6 +271,8 @@ impl Vm {
             active_task: 0,
             task_resume_error: None,
             gui: crate::gui::GuiRuntime::default(),
+            #[cfg(windows)]
+            gui_handlers: std::collections::HashMap::new(),
         }
     }
 }

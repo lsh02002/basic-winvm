@@ -1,0 +1,327 @@
+use super::native::GuiRuntime;
+
+use std::{ ptr::null, io };
+
+use windows_sys::Win32::{
+    Foundation::HWND,
+    Graphics::Gdi::{ GetStockObject, DEFAULT_GUI_FONT },
+    System::LibraryLoader::GetModuleHandleW,
+    UI::WindowsAndMessaging::*,
+};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum ControlKind {
+    Label,
+    Button,
+    TextBox,
+    CheckBox,
+    ComboBox,
+    ListBox,
+}
+
+impl ControlKind {
+    fn parse(name: &str) -> Result<Self, String> {
+        match name.to_ascii_uppercase().as_str() {
+            "LABEL" => Ok(Self::Label),
+            "BUTTON" => Ok(Self::Button),
+            "TEXTBOX" => Ok(Self::TextBox),
+            "CHECKBOX" => Ok(Self::CheckBox),
+            "COMBOBOX" => Ok(Self::ComboBox),
+            "LISTBOX" => Ok(Self::ListBox),
+
+            _ => Err(format!("Unknown control type: {name}")),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Control {
+    pub(super) hwnd: HWND,
+    pub(super) kind: ControlKind,
+}
+
+fn wide(text: &str) -> Result<Vec<u16>, String> {
+    if text.contains('\0') {
+        return Err("Invalid control text".into());
+    }
+
+    Ok(text.encode_utf16().chain(std::iter::once(0)).collect())
+}
+
+fn os_error() -> String {
+    io::Error::last_os_error().to_string()
+}
+
+impl GuiRuntime {
+    pub(crate) fn add_control(
+        &mut self,
+        kind: &str,
+        id: u16,
+        text: &str,
+        x: i32,
+        y: i32,
+        width: i32,
+        height: i32
+    ) -> Result<(), String> {
+        if !self.is_open() {
+            return Err("GUI window is not open".into());
+        }
+
+        if self.controls.contains_key(&id) {
+            return Err(format!("Duplicate control ID: {id}"));
+        }
+
+        let parent = self.hwnd.ok_or("Missing parent window")?;
+
+        let kind = ControlKind::parse(kind)?;
+
+        let base = WS_CHILD | WS_VISIBLE;
+
+        let (class, style) = match kind {
+            ControlKind::Label => { ("STATIC", base) }
+
+            ControlKind::Button => { ("BUTTON", base | (BS_PUSHBUTTON as u32)) }
+
+            ControlKind::TextBox => { ("EDIT", base | WS_BORDER | (ES_AUTOHSCROLL as u32)) }
+
+            ControlKind::CheckBox => { ("BUTTON", base | (BS_AUTOCHECKBOX as u32)) }
+
+            ControlKind::ComboBox => { ("COMBOBOX", base | WS_VSCROLL | (CBS_DROPDOWNLIST as u32)) }
+
+            ControlKind::ListBox => {
+                ("LISTBOX", base | WS_BORDER | WS_VSCROLL | (LBS_NOTIFY as u32))
+            }
+        };
+
+        let class = wide(class)?;
+
+        let caption = if matches!(kind, ControlKind::ComboBox | ControlKind::ListBox) {
+            wide("")?
+        } else {
+            wide(text)?
+        };
+
+        unsafe {
+            let instance = GetModuleHandleW(null());
+
+            if instance.is_null() {
+                return Err(os_error());
+            }
+
+            let hwnd = CreateWindowExW(
+                0,
+                class.as_ptr(),
+                caption.as_ptr(),
+                style,
+                x,
+                y,
+                width,
+                height,
+                parent,
+                id as usize as _,
+                instance,
+                null()
+            );
+
+            if hwnd.is_null() {
+                return Err(os_error());
+            }
+
+            // Windows 기본 GUI 폰트 적용
+            let font = GetStockObject(DEFAULT_GUI_FONT);
+
+            if !font.is_null() {
+                SendMessageW(hwnd, WM_SETFONT, font as usize, 1);
+            }
+
+            self.controls.insert(id, Control {
+                hwnd,
+                kind,
+            });
+        }
+
+        Ok(())
+    }
+
+    pub(super) fn get_control(&mut self, id: u16) -> Result<Control, String> {
+        if !self.is_open() {
+            return Err("GUI window is not open".into());
+        }
+
+        let control = self.controls
+            .get(&id)
+            .copied()
+            .ok_or_else(|| { format!("Unknown control ID: {id}") })?;
+
+        if (unsafe { IsWindow(control.hwnd) }) == 0 {
+            self.controls.remove(&id);
+
+            return Err("Control has been destroyed".into());
+        }
+
+        Ok(control)
+    }
+
+    // Label, Button, TextBox, CheckBox
+    fn text_control(&mut self, id: u16) -> Result<Control, String> {
+        let control = self.get_control(id)?;
+
+        match control.kind {
+            | ControlKind::Label
+            | ControlKind::Button
+            | ControlKind::TextBox
+            | ControlKind::CheckBox => {
+                Ok(control)
+            }
+
+            _ => Err("Control does not support text".into()),
+        }
+    }
+
+    pub(crate) fn set_text(&mut self, id: u16, text: &str) -> Result<(), String> {
+        let control = self.text_control(id)?;
+
+        let text = wide(text)?;
+
+        let result = unsafe { SetWindowTextW(control.hwnd, text.as_ptr()) };
+
+        if result == 0 {
+            return Err(os_error());
+        }
+
+        Ok(())
+    }
+
+    pub(crate) fn get_text(&mut self, id: u16) -> Result<String, String> {
+        let control = self.text_control(id)?;
+
+        unsafe {
+            let length = GetWindowTextLengthW(control.hwnd);
+
+            if !(0..=1_000_000).contains(&length) {
+                return Err("Invalid control text length".into());
+            }
+
+            let mut buffer =
+                vec![
+                0u16;
+                length as usize + 1
+            ];
+
+            let copied = GetWindowTextW(control.hwnd, buffer.as_mut_ptr(), buffer.len() as i32);
+
+            Ok(String::from_utf16_lossy(&buffer[..copied.max(0) as usize]))
+        }
+    }
+
+    // CheckBox
+    pub(crate) fn set_checked(&mut self, id: u16, checked: bool) -> Result<(), String> {
+        let control = self.get_control(id)?;
+
+        if control.kind != ControlKind::CheckBox {
+            return Err("Control must be a CheckBox".into());
+        }
+
+        unsafe {
+            SendMessageW(
+                control.hwnd,
+                BM_SETCHECK,
+
+                // BST_CHECKED / BST_UNCHECKED
+                if checked {
+                    1
+                } else {
+                    0
+                },
+
+                0
+            );
+        }
+
+        Ok(())
+    }
+
+    pub(crate) fn is_checked(&mut self, id: u16) -> Result<bool, String> {
+        let control = self.get_control(id)?;
+
+        if control.kind != ControlKind::CheckBox {
+            return Err("Control must be a CheckBox".into());
+        }
+
+        let state = unsafe { SendMessageW(control.hwnd, BM_GETCHECK, 0, 0) };
+
+        Ok(state == 1)
+    }
+
+    // ComboBox / ListBox
+    pub(crate) fn add_item(&mut self, id: u16, text: &str) -> Result<(), String> {
+        let control = self.get_control(id)?;
+
+        let message = match control.kind {
+            ControlKind::ComboBox => CB_ADDSTRING,
+            ControlKind::ListBox => LB_ADDSTRING,
+
+            _ => {
+                return Err("Control must be ComboBox or ListBox".into());
+            }
+        };
+
+        let text = wide(text)?;
+
+        let result = unsafe { SendMessageW(control.hwnd, message, 0, text.as_ptr() as isize) };
+
+        if result < 0 {
+            return Err("Cannot add control item".into());
+        }
+
+        Ok(())
+    }
+
+    pub(crate) fn select_item(&mut self, id: u16, index: i32) -> Result<(), String> {
+        let control = self.get_control(id)?;
+
+        let (select_message, count_message) = match control.kind {
+            ControlKind::ComboBox => { (CB_SETCURSEL, CB_GETCOUNT) }
+
+            ControlKind::ListBox => { (LB_SETCURSEL, LB_GETCOUNT) }
+
+            _ => {
+                return Err("Control must be ComboBox or ListBox".into());
+            }
+        };
+
+        unsafe {
+            let count = SendMessageW(control.hwnd, count_message, 0, 0);
+
+            if count < 0 || index < -1 || (index >= 0 && (index as isize) >= count) {
+                return Err("Selection index out of range".into());
+            }
+
+            let result = SendMessageW(control.hwnd, select_message, index as usize, 0);
+
+            if index != -1 && result < 0 {
+                return Err("Cannot select control item".into());
+            }
+        }
+
+        Ok(())
+    }
+
+    pub(crate) fn selected_index(&mut self, id: u16) -> Result<i32, String> {
+        let control = self.get_control(id)?;
+
+        let message = match control.kind {
+            ControlKind::ComboBox => CB_GETCURSEL,
+
+            ControlKind::ListBox => LB_GETCURSEL,
+
+            _ => {
+                return Err("Control must be ComboBox or ListBox".into());
+            }
+        };
+
+        let index = unsafe { SendMessageW(control.hwnd, message, 0, 0) };
+
+        Ok(index as i32)
+    }
+}

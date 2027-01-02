@@ -181,4 +181,15 @@ define_opcodes! {
     GuiClose  = 151 => false,
     GuiPoll   = 152 => false,
     GuiIsOpen = 153 => false,
+
+    GuiAddControl    = 154 => false,
+    GuiSetText       = 155 => false,
+    GuiGetText       = 156 => false,
+    GuiSetChecked    = 157 => false,
+    GuiIsChecked     = 158 => false,
+    GuiAddItem       = 159 => false,
+    GuiSelectItem    = 160 => false,
+    GuiSelectedIndex = 161 => false,
+    GuiAddHandler    = 162 => true,
+    GuiRemoveHandler = 163 => true,
 }

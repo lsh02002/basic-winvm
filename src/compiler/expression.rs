@@ -31,6 +31,21 @@ impl Compiler {
 
                 self.emit(Op::GuiIsOpen);
             }
+            Ident(name) if
+                self.modern.is_some() &&
+                matches!(name.as_str(), "GUIGETTEXT" | "GUIISCHECKED" | "GUISELECTEDINDEX")
+            => {
+                let opcode = match name.as_str() {
+                    "GUIGETTEXT" => { Op::GuiGetText }
+                    "GUIISCHECKED" => { Op::GuiIsChecked }
+                    "GUISELECTEDINDEX" => { Op::GuiSelectedIndex }
+                    _ => unreachable!(),
+                };
+                self.expect(LParen)?;
+                self.expression(1)?;
+                self.expect(RParen)?;
+                self.emit(opcode);
+            }
             Ident(name) => {
                 let name = self.modern_qualified_name(name)?;
                 if self.modern.is_some() && self.peek() == &Token::Dot {

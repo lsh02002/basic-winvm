@@ -1,6 +1,15 @@
 #[cfg(windows)]
+mod gui_events;
+
+#[cfg(windows)]
+pub(crate) use gui_events::GuiEventKind;
+
+#[cfg(windows)]
+mod controls;
+
+#[cfg(windows)]
 mod native {
-    use std::{ io, mem::zeroed, ptr::{ null, null_mut }, sync::OnceLock, thread, time::Duration };
+    use std::{ io, mem::zeroed, ptr::{ null, null_mut }, sync::OnceLock };
 
     use windows_sys::Win32::{
         Foundation::{ HWND, LPARAM, LRESULT, WPARAM },
@@ -15,7 +24,9 @@ mod native {
 
     #[derive(Default)]
     pub(crate) struct GuiRuntime {
-        hwnd: Option<HWND>,
+        pub(super) hwnd: Option<HWND>,
+        pub(super) controls: std::collections::HashMap<u16, super::controls::Control>,
+        pub(super) events: super::gui_events::EventQueue,
     }
 
     fn wide(text: &str) -> Vec<u16> {
@@ -32,6 +43,8 @@ mod native {
         wparam: WPARAM,
         lparam: LPARAM
     ) -> LRESULT {
+        super::gui_events::record_message(hwnd, message, wparam, lparam);
+
         unsafe { DefWindowProcW(hwnd, message, wparam, lparam) }
     }
 
@@ -107,6 +120,7 @@ mod native {
                 }
 
                 self.hwnd = Some(hwnd);
+                self.attach_events(hwnd);
 
                 ShowWindow(hwnd, SW_SHOW);
             }
@@ -122,6 +136,7 @@ mod native {
             }
 
             self.hwnd = None;
+            self.controls.clear();
 
             false
         }
@@ -136,23 +151,22 @@ mod native {
             }
 
             self.hwnd = None;
+            self.controls.clear();
 
             Ok(())
         }
 
         pub(crate) fn poll(&mut self) -> Result<(), String> {
+            let _capture = super::gui_events::capture(&self.events);
+
             for _ in 0..64 {
                 if !self.is_open() {
                     break;
                 }
 
-                let Some(hwnd) = self.hwnd else {
-                    break;
-                };
-
                 let mut message: MSG = unsafe { zeroed() };
 
-                let received = unsafe { PeekMessageW(&mut message, hwnd, 0, 0, PM_REMOVE) };
+                let received = unsafe { PeekMessageW(&mut message, null_mut(), 0, 0, PM_REMOVE) };
 
                 if received == 0 {
                     break;
@@ -170,18 +184,6 @@ mod native {
             }
 
             self.is_open();
-
-            Ok(())
-        }
-
-        pub(crate) fn run(&mut self) -> Result<(), String> {
-            while self.is_open() {
-                self.poll()?;
-
-                if self.is_open() {
-                    thread::sleep(Duration::from_millis(8));
-                }
-            }
 
             Ok(())
         }

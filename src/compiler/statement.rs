@@ -128,6 +128,41 @@ impl Compiler {
 
                 self.emit(Op::GuiPoll);
             }
+            Ident(name) if
+                self.modern.is_some() &&
+                matches!(
+                    name.as_str(),
+                    "GUIADDCONTROL" |
+                        "GUISETTEXT" |
+                        "GUISETCHECKED" |
+                        "GUIADDITEM" |
+                        "GUISELECTITEM"
+                )
+            => {
+                let (opcode, argc) = match name.as_str() {
+                    "GUIADDCONTROL" => (Op::GuiAddControl, 7),
+                    "GUISETTEXT" => (Op::GuiSetText, 2),
+                    "GUISETCHECKED" => (Op::GuiSetChecked, 2),
+                    "GUIADDITEM" => (Op::GuiAddItem, 2),
+                    "GUISELECTITEM" => (Op::GuiSelectItem, 2),
+                    _ => unreachable!(),
+                };
+                self.expect(LParen)?;
+                for i in 0..argc {
+                    if i > 0 {
+                        self.expect(Comma)?;
+                    }
+                    self.expression(1)?;
+                }
+                self.expect(RParen)?;
+                self.emit(opcode);
+            }
+            Ident(name) if self.modern.is_some() && name == "GUIADDHANDLER" => {
+                self.modern_gui_handler(true)?;
+            }
+            Ident(name) if self.modern.is_some() && name == "GUIREMOVEHANDLER" => {
+                self.modern_gui_handler(false)?;
+            }
             Ident(name) => self.assignment(name)?,
             Print => self.print_statement()?,
             Goto => {

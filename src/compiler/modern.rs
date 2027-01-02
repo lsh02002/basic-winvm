@@ -16,6 +16,7 @@ mod event;
 mod exception;
 mod collection;
 mod closure;
+mod gui_event;
 
 // 컴파일러 내부에서 지역 변수 슬롯을 구분하는 플래그
 pub(super) const LOCAL_SLOT: u32 = 0x8000_0000;
@@ -151,7 +152,17 @@ fn check_name(name: &str) -> Result<(), String> {
                 "GUIRUN" |
                 "GUICLOSE" |
                 "GUIPOLL" |
-                "GUIISOPEN"
+                "GUIISOPEN" |
+                "GUIADDCONTROL" |
+                "GUISETTEXT" |
+                "GUIGETTEXT" |
+                "GUISETCHECKED" |
+                "GUIISCHECKED" |
+                "GUIADDITEM" |
+                "GUISELECTITEM" |
+                "GUISELECTEDINDEX" |
+                "GUIADDHANDLER" |
+                "GUIREMOVEHANDLER"
         ) ||
         name.starts_with("FN") ||
         crate::builtins::lookup(name).is_some() ||
